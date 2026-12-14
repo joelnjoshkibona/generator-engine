@@ -61,9 +61,9 @@ class PresentationTest extends TestCase
         $sorted = $order;
         sort($sorted);
         $this->assertSame($sorted, $order);
-        $this->assertStringContainsString('<div class="grid gap-1.5 sm:col-span-2">', $fields);
-        $this->assertStringContainsString("text-sm font-medium after:ml-0.5 after:text-destructive after:content-['*']\">{{ t('payments.form.amount') }}", $fields);
-        $this->assertStringContainsString("<span class=\"text-sm font-medium\">{{ t('payments.form.paidOn') }}</span>", $fields, 'a date has a visible label');
+        $this->assertStringContainsString('class="sm:col-span-2" :label="t(\'payments.form.notes\')"', $fields);
+        $this->assertStringContainsString('<Field id="payments-amount" :label="t(\'payments.form.amount\')" required :error="errors.amount">', $fields); // contract 15: Field draws the star
+        $this->assertStringContainsString('<Field :label="t(\'payments.form.paidOn\')" :error="errors.paid_on">', $fields, 'a date has a visible label');
     }
 
     public function test_a_spec_names_its_own_sections_first(): void
@@ -155,7 +155,7 @@ class PresentationTest extends TestCase
             'columns' => [['name' => 'name', 'type' => 'string'], ['name' => 'task_status_id', 'type' => 'workflow']],
             'actions' => ['close' => ['label' => 'Close', 'status' => 'done']]]);
         $form = (new WebRenderer($tasks, new ArrayModuleResolver))->render()['slots']['pages/TasksFormDialog.vue'];
-        $this->assertStringContainsString('<div v-if="row" class="grid gap-1.5">', $form['fields']);
+        $this->assertStringContainsString('<Field v-if="row" :label="t(\'tasks.form.status\')"', $form['fields']);
         $this->assertStringContainsString("statuses.rows.value.filter((s) => !['done'].includes(s.code))", $form['setup']);
         // every status after the first comes from an action (an expense): no status field at all
         $expense = ModuleSpec::fromArray(['module_name' => 'Expenses', 'icon' => 'Receipt', 'workflow' => ['key' => 'expense', 'statuses' => $statuses(['draft', 'submitted', 'approved'])],
@@ -202,11 +202,11 @@ class PresentationTest extends TestCase
         $fields = $web['pages/PaymentsFormDialog.vue']['fields'];
         $this->assertStringContainsString('data-testid="form-quarters"', $fields);
         $this->assertStringNotContainsString('<h3', $fields); // its rows are the spec's: no headings between them
-        $this->assertStringContainsString('<div class="sm:col-span-1 lg:col-span-1 grid gap-1.5">', $fields); // the amount: a quarter
-        $this->assertStringContainsString('<div class="sm:col-span-2 lg:col-span-4 grid gap-1.5">', $fields); // the notes: the row
-        $this->assertStringContainsString('<div class="sm:col-span-1 lg:col-span-2 grid gap-1.5">', $fields); // the date: half, by default
+        $this->assertStringContainsString('<Field class="sm:col-span-1 lg:col-span-1" id="payments-amount"', $fields); // the amount: a quarter
+        $this->assertStringContainsString('<Field class="sm:col-span-2 lg:col-span-4" id="payments-notes"', $fields); // the notes: the row
+        $this->assertStringContainsString('<Field class="sm:col-span-1 lg:col-span-2" :label="t(\'payments.form.paidOn\')"', $fields); // the date: half, by default
         // found in the demo: the span is read from the field's own model, not the first "form." in it (a label key)
-        $this->assertMatchesRegularExpression('/<div class="sm:col-span-1 lg:col-span-1 grid gap-1\.5">\n\s+<span[^\n]*payments\.form\.paymentMethod/', $fields);
+        $this->assertMatchesRegularExpression('/<Field class="sm:col-span-1 lg:col-span-1" :label="t\(\'payments\.form\.paymentMethod\'\)"/', $fields);
         // found in the demo: a link's locked twin (on a parent's tab) takes the link's width too
         $tab = (new WebRenderer(self::payments(['columns' => [['name' => 'reference', 'type' => 'string', 'span' => 1], ['name' => 'vendor_id', 'type' => 'foreignId', 'relatedModule' => 'Users', 'nullable' => true, 'span' => 3]]]), new ArrayModuleResolver))->render()['slots']['pages/PaymentsFormDialog.vue']['fields'];
         $this->assertStringContainsString('<LockedField class="sm:col-span-2 lg:col-span-3" v-else', $tab);

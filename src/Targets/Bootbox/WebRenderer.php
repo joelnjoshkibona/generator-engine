@@ -84,7 +84,7 @@ final class WebRenderer
             'integer', 'decimal', 'foreign', 'workflow' => 'number',
             'boolean' => 'boolean',
             'json' => 'unknown',
-            'media' => 'string', // P131: the media's uuid
+            'media' => 'string', // the media's uuid
             'enum' => implode(' | ', array_map(fn ($v) => "'{$v}'", $c['values'] ?? [])) ?: 'string',
             default => 'string',
         };
@@ -175,7 +175,7 @@ import { {$vue} } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { {$this->s}Row } from '@/modules/{$this->kebab}/api'
 {$lines}
-/* P84: {$a['label']} a {$record} (module.json "actions.{$key}"). Written once by the generator: this file is yours. */
+/* {$a['label']} a {$record} (module.json "actions.{$key}"). Written once by the generator: this file is yours. */
 const props = defineProps<{ open?: boolean; row: {$this->s}Row; submit: (data: Record<string, unknown>) => Promise<void> }>()
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 const { t } = useI18n()
@@ -271,18 +271,18 @@ VUE;
             $labels = array_values(array_unique(['name', ...$labels]));
             // each link carries its own module's label column (the view loads rel:id,uuid,<label>)
             $fields = implode('', array_map(fn ($l) => "  {$l}: string\n", $labels));
-            $types = "/** A related record as the API sends it: RelatedLink shows it (P85). */\nexport interface Link {\n  id: number\n  uuid: string\n{$fields}}\n";
+            $types = "/** A related record as the API sends it: RecordLink shows it. */\nexport interface Link {\n  id: number\n  uuid: string\n{$fields}}\n";
         }
         $api = '';
         if (($wf = $this->wfColumn()) !== null) {
-            $api = self::I2."/** Rows per status for the quick tabs (P24): the list's own scope, grouped server side. */\n"
+            $api = self::I2."/** Rows per status for the quick tabs: the list's own scope, grouped server side. */\n"
                 .self::I2."counts: async () => (await api<{ data?: { data?: { value: number | string; count: number }[] } }>('/list-counts/{$this->kebab}', { query: { field: '{$wf['name']}' } })).data?.data ?? [],\n";
         }
 
         $imports = [];
         if ($this->spec->lines() !== null) {
             $imports['@/components/app/doc-lines'] = ['type ApiLine'];
-            $row .= self::I2."/** P115: made by the server; the totals are its figures. */\n";
+            $row .= self::I2."/** made by the server; the totals are its figures. */\n";
             if (($n = $this->spec->number()) !== null) {
                 $row .= self::I2."{$n['column']}: string\n";
             }
@@ -290,7 +290,7 @@ VUE;
                 $row .= self::I2."subtotal: string\n".self::I2."tax: string\n".self::I2."total: string\n";
             }
             $row .= self::I2."/** With the record's view (not in the list). */\n".self::I2."lines?: ApiLine[]\n";
-            $input .= self::I2."/** P115: sent with the header; `total` is the one the person saw (a cent off is a 409). */\n".self::I2."lines?: Record<string, unknown>[]\n";
+            $input .= self::I2."/** sent with the header; `total` is the one the user saw (a cent off is a 409). */\n".self::I2."lines?: Record<string, unknown>[]\n";
             if ($this->spec->priced()) {
                 $input .= self::I2."total?: number\n";
             }
@@ -406,9 +406,9 @@ VUE;
                     break;
                 case 'link':
                     [$key, $lc, $module] = [$col['rowKey'], $col['labelColumn'], $col['module']];
-                    $cols .= self::I2.$head."priority: {$col['priority']}, min: 150, fold: 'meta', text: (r) => r.{$key}?.{$lc} ?? '' },\n";
-                    $cells .= self::I8."<template #cell-{$sh}=\"{ row }\"><RelatedLink v-if=\"row.{$key}\" module=\"{$module}\" :value=\"{ id: row.{$key}.id, uuid: row.{$key}.uuid, label: row.{$key}.{$lc} }\" /></template>\n";
-                    $imports['@/components/app/related-link'] = ['RelatedLink'];
+                    $cols .= self::I2.$head."priority: {$col['priority']}, min: 150, fold: 'meta', foldSlot: true, text: (r) => r.{$key}?.{$lc} ?? '' },\n";
+                    $cells .= self::I8."<template #cell-{$sh}=\"{ row }\"><RecordLink v-if=\"row.{$key}\" module=\"{$module}\" :value=\"{ id: row.{$key}.id, uuid: row.{$key}.uuid, label: row.{$key}.{$lc} }\" /></template>\n";
+                    $imports['@/components/app/record-link'] = ['RecordLink'];
                     break;
                 case 'created':
                     $cols .= self::I2.$head."priority: 5, min: 120, fold: 'meta', metaLabel: true, sort: 'created_at', text: (r) => day(r.created_at) },\n";
@@ -490,8 +490,8 @@ VUE;
             $setup = ($statusInForm ? "const { locale } = useI18n()\n" : '')."const statuses = useWorkflow('{$key}')\n";
             if ($statusInForm) {
                 $rows = $byAction === [] ? 'statuses.rows.value' : "statuses.rows.value.filter((s) => !['".implode("', '", $byAction)."'].includes(s.code))";
-                $setup .= '/* P47: the organisation\'s statuses in their order; a new '.strtolower($this->spec->recordLabel()).' starts in the first'
-                    .($byAction === [] ? '' : ', and a status an action leads to is reached by that action')." (P133). */\n"
+                $setup .= '/* the organization\'s statuses in their order; a new '.strtolower($this->spec->recordLabel()).' starts in the first'
+                    .($byAction === [] ? '' : ', and a status an action leads to is reached by that action').". */\n"
                     ."const statusOptions = computed(() => {$rows}.map((s) => ({ value: s.id, label: statuses.label(s, locale.value) })))\n";
             }
         }
@@ -581,7 +581,7 @@ VUE;
         $imports['@/components/app/doc-lines'] = [...$docNames, 'savedLineIds', 'toDocLines', 'useLineItems', 'type DocLine'];
         $imports['@/components/app/states'] = ['Skeleton'];
         $imports['vue'] = ['computed', 'onMounted', 'ref'];
-        $setup .= "/* P115: the lines are in the same form, draft and save. A {$record} opened from the list comes without them: they load here. */\n"
+        $setup .= "/* the lines are in the same form, draft and save. A {$record} opened from the list comes without them: they load here. */\n"
             ."const items = useLineItems({ path: '{$path}'".($priced && $l['item_price'] ? ", price: '{$l['item_price']}'" : '')." })\n"
             ."items.seed(props.row?.lines)\n"
             ."const savedLines = ref(savedLineIds(props.row?.lines))\n"
@@ -648,16 +648,19 @@ VUE;
         $short = $this->short($c);
         // a new record starts on the spec's default (what the migration's default says)
         $dflt = fn (string $none): string => ($d = ColumnTypes::defaultValue($c)) === null ? $none : ColumnTypes::jsDefault($d);
-        $err = self::I8."<p v-if=\"errors.{$n}\" class=\"text-xs text-destructive\">{{ errors.{$n}[0] }}</p>\n";
-        // P133: a required field's label carries the CSS asterisk; long fields span both columns of the record's form
-        $star = $inForm && ! $nullable ? " after:ml-0.5 after:text-destructive after:content-['*']" : '';
-        $wide = $inForm ? ' sm:col-span-2' : '';
+        // contract 15: the kit's Field draws the label (with the required star), the control and the error; long fields
+        // span both columns of the record's form (P133)
+        $req = $inForm && ! $nullable ? ' required' : '';
+        $wide = $inForm ? ' class="sm:col-span-2"' : '';
+        $label = " :label=\"t('{$ns}.form.{$short}')\"";
+        $error = " :error=\"errors.{$n}\"";
+        $end = self::I6."</Field>\n";
         switch ($kind) {
             case 'workflow':
                 $state .= self::I2."{$n}: {$row}{$n} as number | undefined,\n";
                 $body .= self::I4."...(form.{$n} !== undefined ? { {$n}: Number(form.{$n}) } : {}),\n";
-                $fields .= self::I6."<div ".($inForm ? 'v-if="row" ' : '')."class=\"grid gap-1.5\">\n".self::I8."<span class=\"text-sm font-medium\">{{ t('{$ns}.form.{$short}') }}</span>\n"
-                    .self::I8."<Select v-model=\"form.{$n}\" :aria-label=\"t('{$ns}.form.{$short}')\" :options=\"statusOptions\" :placeholder=\"t('{$ns}.form.{$short}First')\" />\n".$err.self::I6."</div>\n";
+                $fields .= self::I6.'<Field'.($inForm ? ' v-if="row"' : '')."{$label}{$error}>\n"
+                    .self::I8."<Select v-model=\"form.{$n}\" :aria-label=\"t('{$ns}.form.{$short}')\" :options=\"statusOptions\" :placeholder=\"t('{$ns}.form.{$short}First')\" />\n".$end;
                 $imports['@/components/ui/select'] = ['Select'];
                 break;
             case 'foreign':
@@ -683,15 +686,15 @@ VUE;
                 $state .= self::I2."{$n}: {$row}{$n} ?? '',\n";
                 $body .= self::I4."{$n}: form.{$n} || null,\n";
                 $accept = ($c['accept'] ?? 'image') === 'any' ? 'any' : 'image';
-                $fields .= self::I6."<div class=\"grid gap-1.5{$wide}\" data-testid=\"{$k}-{$n}\">\n".self::I8."<FilePicker v-model=\"form.{$n}\" accept=\"{$accept}\" :label=\"t('{$ns}.form.{$short}')\" />\n".$err.self::I6."</div>\n";
+                $fields .= self::I6."<Field{$wide} data-testid=\"{$k}-{$n}\"{$error}>\n".self::I8."<FilePicker v-model=\"form.{$n}\" accept=\"{$accept}\" :label=\"t('{$ns}.form.{$short}')\" />\n".$end;
                 $imports['@/components/app/media'] = ['FilePicker'];
                 break;
             case 'date':
             case 'datetime':
                 $state .= self::I2."{$n}: {$row}{$n} ?? '',\n";
                 $body .= self::I4.($nullable ? "{$n}: form.{$n} || null,\n" : "{$n}: form.{$n},\n");
-                $fields .= self::I6."<div class=\"grid gap-1.5\">\n".self::I8."<span class=\"text-sm font-medium{$star}\">{{ t('{$ns}.form.{$short}') }}</span>\n"
-                    .self::I8."<DatePicker v-model=\"form.{$n}\" :label=\"t('{$ns}.form.{$short}')\" />\n".$err.self::I6."</div>\n";
+                $fields .= self::I6."<Field{$label}{$req}{$error}>\n"
+                    .self::I8."<DatePicker v-model=\"form.{$n}\" :label=\"t('{$ns}.form.{$short}')\" />\n".$end;
                 $imports['@/components/app/date-picker'] = ['DatePicker'];
                 if (! $nullable) {
                     $valid[] = "form.{$n} !== ''";
@@ -700,7 +703,7 @@ VUE;
             case 'boolean':
                 $state .= self::I2."{$n}: {$row}{$n} ?? ".$dflt('false').",\n";
                 $body .= self::I4."{$n}: form.{$n},\n";
-                $fields .= self::I6."<div class=\"grid gap-1.5\">\n".self::I8."<label class=\"flex items-center justify-between gap-3 text-sm font-medium\">{{ t('{$ns}.form.{$short}') }}<Switch v-model=\"form.{$n}\" /></label>\n".$err.self::I6."</div>\n";
+                $fields .= self::I6."<Field{$error}>\n".self::I8."<label class=\"flex items-center justify-between gap-3 text-sm font-medium\">{{ t('{$ns}.form.{$short}') }}<Switch v-model=\"form.{$n}\" /></label>\n".$end;
                 $imports['@/components/ui/switch'] = ['Switch'];
                 break;
             case 'integer':
@@ -708,8 +711,8 @@ VUE;
                 $state .= self::I2."{$n}: {$row}{$n} != null ? String(props.row.{$n}) : ".$dflt("''").",\n";
                 $body .= self::I4.($nullable ? "{$n}: form.{$n} === '' ? null : Number(form.{$n}),\n" : "{$n}: Number(form.{$n}),\n");
                 $imports['@/components/ui/input'] = ['Input'];
-                $fields .= self::I6."<div class=\"grid gap-1.5\">\n".self::I8."<label for=\"{$k}-{$n}\" class=\"text-sm font-medium{$star}\">{{ t('{$ns}.form.{$short}') }}</label>\n"
-                    .self::I8."<Input id=\"{$k}-{$n}\" v-model=\"form.{$n}\" type=\"number\" inputmode=\"decimal\" :aria-invalid=\"!!errors.{$n}\" />\n".$err.self::I6."</div>\n";
+                $fields .= self::I6."<Field id=\"{$k}-{$n}\"{$label}{$req}{$error}>\n"
+                    .self::I8."<Input v-model=\"form.{$n}\" type=\"number\" inputmode=\"decimal\" />\n".$end;
                 if (! $nullable) {
                     $valid[] = "form.{$n} !== ''";
                 }
@@ -720,8 +723,8 @@ VUE;
                 $state .= self::I2."{$n}: ".($inForm ? "{$row}{$n} ?? ".$dflt("''") : "({$row}{$n} ?? '') as string").",\n";
                 $body .= self::I4."{$n}: ".($nullable ? "(form.{$n} || null) as {$this->s}Row['{$n}']" : "form.{$n} as {$this->s}Row['{$n}']").",\n";
                 $options = '['.implode(', ', array_map(fn ($v) => "{ value: '{$v}', label: t('{$ns}.values.{$short}.{$v}') }", $values)).']';
-                $fields .= self::I6."<div class=\"grid gap-1.5\">\n".self::I8."<span class=\"text-sm font-medium{$star}\">{{ t('{$ns}.form.{$short}') }}</span>\n"
-                    .self::I8."<Select v-model=\"form.{$n}\" :aria-label=\"t('{$ns}.form.{$short}')\" :options=\"{$options}\" />\n".$err.self::I6."</div>\n";
+                $fields .= self::I6."<Field{$label}{$req}{$error}>\n"
+                    .self::I8."<Select v-model=\"form.{$n}\" :aria-label=\"t('{$ns}.form.{$short}')\" :options=\"{$options}\" />\n".$end;
                 $imports['@/components/ui/select'] = ['Select'];
                 // with a default it starts on a value and the select has no empty choice: nothing to check (its type has no '')
                 if (! $nullable && ColumnTypes::defaultValue($c) === null) {
@@ -731,8 +734,8 @@ VUE;
             case 'text':
                 $state .= self::I2."{$n}: {$row}{$n} ?? ".$dflt("''").",\n";
                 $body .= self::I4."{$n}: form.{$n}.trim()".($nullable ? ' || null' : '').",\n";
-                $fields .= self::I6."<div class=\"grid gap-1.5{$wide}\">\n".self::I8."<label for=\"{$k}-{$n}\" class=\"text-sm font-medium{$star}\">{{ t('{$ns}.form.{$short}') }}</label>\n"
-                    .self::I8."<Textarea id=\"{$k}-{$n}\" v-model=\"form.{$n}\" :rows=\"3\" />\n".$err.self::I6."</div>\n";
+                $fields .= self::I6."<Field id=\"{$k}-{$n}\"{$wide}{$label}{$req}{$error}>\n"
+                    .self::I8."<Textarea v-model=\"form.{$n}\" :rows=\"3\" />\n".$end;
                 $imports['@/components/ui/textarea'] = ['Textarea'];
                 if (! $nullable) {
                     $valid[] = "form.{$n}.trim().length > 0";
@@ -741,8 +744,8 @@ VUE;
             default:
                 $state .= self::I2."{$n}: {$row}{$n} ?? ".$dflt("''").",\n";
                 $body .= self::I4."{$n}: form.{$n}.trim()".($nullable ? ' || null' : '').",\n";
-                $fields .= self::I6."<div class=\"grid gap-1.5\">\n".self::I8."<label for=\"{$k}-{$n}\" class=\"text-sm font-medium{$star}\">{{ t('{$ns}.form.{$short}') }}</label>\n"
-                    .self::I8."<Input id=\"{$k}-{$n}\" v-model=\"form.{$n}\" :aria-invalid=\"!!errors.{$n}\" />\n".$err.self::I6."</div>\n";
+                $fields .= self::I6."<Field id=\"{$k}-{$n}\"{$label}{$req}{$error}>\n"
+                    .self::I8."<Input v-model=\"form.{$n}\" />\n".$end;
                 $imports['@/components/ui/input'] = ['Input'];
                 if (! $nullable) {
                     $valid[] = "form.{$n}.trim().length > 0";
@@ -777,11 +780,11 @@ VUE;
         // P133: the header's code (the number) and meta line (a priced document's total)
         $number = $this->spec->number()['column'] ?? null;
         $priced = $this->spec->lines() !== null && $this->spec->priced();
-        $header .= "/* The header's code (its number) and meta line (a document's total), P133. */\n"
+        $header .= "/* The header's code (its number) and meta line (a document's total). */\n"
             .($number !== null ? "const headerCode = computed(() => rec.value?.{$number})\n" : "const headerCode: string | undefined = undefined\n")
             .($priced ? "const headerMeta = computed<string | null>(() => (rec.value ? `\${t('{$ns}.columns.total')} \${money(Number(rec.value.total))}` : null))\n" : "const headerMeta = computed<string | null>(() => null)\n");
         // P133 (amended 2026-11-23): the locked status's name when the record's status is locked (no Edit, a note says why)
-        $header .= "/* The locked status's name when the record's status is locked (P133 amended), else null. */\n"
+        $header .= "/* The locked status's name when the record's status is locked, else null. */\n"
             .($wf !== null
                 ? "const headerLocked = computed<string | null>(() => {\n  const s = rec.value ? statuses.byId(rec.value.{$wf['name']}) : undefined\n  return s?.locked ? statuses.label(s, locale.value) : null\n})\n"
                 : "const headerLocked = computed<string | null>(() => null)\n");
@@ -829,7 +832,7 @@ VUE;
             $names[] = 'toDocLines';
             $imports['@/components/app/doc-lines'] = $names;
             $slots['own-tabs'] = self::I2."{ key: 'lines', label: t('{$ns}.tabs.lines') },\n";
-            $slots['setup'] .= "/* P115: the {$record}'s lines, read-only here (they are changed in its form{$when}). */\n"
+            $slots['setup'] .= "/* the {$record}'s lines, read-only here (they are changed in its form{$when}). */\n"
                 ."const lines = computed(() => toDocLines(rec.value?.lines))\nconst itemOf = computed(() => itemsOf(rec.value?.lines))\n";
             $list = "<DocLines :model-value=\"lines\" readonly kind=\"{$l['kind']}\" item-module=\"{$this->itemPath($l['item_module'])}\" :item-of=\"itemOf\"".($l['prices_include_vat'] ? ' prices-include-vat' : '').' />';
             // P133 (the design review): the lines are the Lines tab's; the Overview has the facts and the header the total
@@ -863,7 +866,7 @@ VUE;
         // each field's first line at the fields' indent; its name from v-model="form.<name>" or data-testid / for="<kebab>-<name>"
         $last = 2;
 
-        return (string) preg_replace_callback('/^'.preg_quote(self::I6, '/').'<(div|ApiSelect|LockedField)\b([^\n]*)$(.*?)(?=^'.preg_quote(self::I6, '/').'<(?:div|ApiSelect|LockedField|h3)\b|\z)/ms', function (array $m) use ($spans, $cls, &$last) {
+        return (string) preg_replace_callback('/^'.preg_quote(self::I6, '/').'<(div|Field|ApiSelect|LockedField)\b([^\n]*)$(.*?)(?=^'.preg_quote(self::I6, '/').'<(?:div|Field|ApiSelect|LockedField|h3)\b|\z)/ms', function (array $m) use ($spans, $cls, &$last) {
             if ($m[1] === 'LockedField') {
                 // the v-else of the ApiSelect before it (on a parent's tab): the same place and width
                 return self::I6.'<'.preg_replace('/^(\S+)/', '$1 class="'.$cls[$last].'"', $m[1].$m[2]).$m[3];
@@ -871,7 +874,8 @@ VUE;
             // the field's own model (a label's key, payments.form.method, is not its column)
             preg_match('/v-model="form\.([a-z0-9_]+)"/', $m[0], $f);
             $span = $last = $spans[$f[1] ?? ''] ?? (str_contains($m[0], 'sm:col-span-2') ? 4 : 2);
-            $first = preg_replace('/ sm:col-span-2(?=")/', '', $m[1].$m[2]);
+            // the wide class the field came with gives way to its span (a Field's only class, or one of a div's)
+            $first = preg_replace(['/ class="sm:col-span-2"/', '/ sm:col-span-2(?=")/'], '', $m[1].$m[2]);
             $first = str_contains($first, 'class="') ? preg_replace('/class="/', 'class="'.$cls[$span].' ', $first, 1) : preg_replace('/^(\S+)/', '$1 class="'.$cls[$span].'"', $first);
 
             return self::I6.'<'.$first.$m[3];

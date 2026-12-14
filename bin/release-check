@@ -4,16 +4,16 @@
 #   BOOTBOX=/path/to/bootbox bin/release-check
 #
 # 1. this package's own tests;
-# 2. Bootbox's hand-written golden module (tools/golden/check.sh);
+# 2. Bootbox's hand-written golden module (tools/examples/check.sh);
 # 3. the golden module generated from its generator.json, compared with the hand-written one (--generated);
 # 4. the capability fixture, ten modules generated together (--fixture);
 # 5. products made from Bootbox's commit with each set of parts, each single part checked on its own (P136,
-#    tools/golden/parts.sh; tools/golden/phone-only.sh on a Bootbox from before it).
+#    tools/examples/parts.sh; tools/examples/phone-only.sh on a Bootbox from before it).
 # Each Bootbox check runs in a throwaway worktree of Bootbox's current commit; it stops at the first failure.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-if [[ -z "${BOOTBOX:-}" || ! -f "$BOOTBOX/tools/golden/check.sh" ]]; then
-  echo 'Set BOOTBOX to a Bootbox checkout (it has tools/golden/check.sh).' >&2
+if [[ -z "${BOOTBOX:-}" || ! -f "$BOOTBOX/tools/examples/check.sh" ]]; then
+  echo 'Set BOOTBOX to a Bootbox checkout (it has tools/examples/check.sh).' >&2
   exit 2
 fi
 step() { printf '\n######## %s\n' "$1"; }
@@ -22,27 +22,27 @@ step 'generator-engine: unit tests'
 (cd "$HERE" && vendor/bin/phpunit)
 
 step 'Bootbox: the hand-written golden module'
-# skipped when this very tree already passed it (tools/golden/check.sh leaves a stamp); GOLDEN_FULL=1 runs it anyway
+# skipped when this very tree already passed it (tools/examples/check.sh leaves a stamp); EXAMPLE_FULL=1 runs it anyway
 TREE="$(git -C "$BOOTBOX" rev-parse 'HEAD^{tree}')"
-STAMP="${GOLDEN_STAMPS:-$HOME/.cache/bootbox-golden-stamps}/$TREE"
-if [[ -f "$STAMP" && -z "${GOLDEN_FULL:-}" && -z "$(git -C "$BOOTBOX" status --porcelain -- tools/golden)" ]]; then
+STAMP="${EXAMPLE_STAMPS:-$HOME/.cache/bootbox-example-stamps}/$TREE"
+if [[ -f "$STAMP" && -z "${EXAMPLE_FULL:-}" && -z "$(git -C "$BOOTBOX" status --porcelain -- tools/examples)" ]]; then
   echo "Already green on this tree ($(cat "$STAMP")): skipped."
 else
-  bash "$BOOTBOX/tools/golden/check.sh"
+  bash "$BOOTBOX/tools/examples/check.sh"
 fi
 
 step 'Bootbox: the golden module, generated'
-GENERATOR_ENGINE="$HERE" bash "$BOOTBOX/tools/golden/check.sh" --generated
+GENERATOR_ENGINE="$HERE" bash "$BOOTBOX/tools/examples/check.sh" --generated
 
 step 'Bootbox: the capability fixture'
-GENERATOR_ENGINE="$HERE" bash "$BOOTBOX/tools/golden/check.sh" --fixture
+GENERATOR_ENGINE="$HERE" bash "$BOOTBOX/tools/examples/check.sh" --fixture
 
-if [[ -f "$BOOTBOX/tools/golden/parts.sh" ]]; then
+if [[ -f "$BOOTBOX/tools/examples/parts.sh" ]]; then
   step 'Bootbox: each set of parts, each part on its own'
-  bash "$BOOTBOX/tools/golden/parts.sh"
-elif [[ -f "$BOOTBOX/tools/golden/phone-only.sh" ]]; then
+  bash "$BOOTBOX/tools/examples/parts.sh"
+elif [[ -f "$BOOTBOX/tools/examples/phone-only.sh" ]]; then
   step 'Bootbox: a phone-only product'
-  bash "$BOOTBOX/tools/golden/phone-only.sh"
+  bash "$BOOTBOX/tools/examples/phone-only.sh"
 fi
 
 if grep -q 'Blutrixx' "$BOOTBOX/api/vendor/composer/autoload_psr4.php" 2>/dev/null; then

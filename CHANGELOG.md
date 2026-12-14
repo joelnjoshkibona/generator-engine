@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+Follows Bootbox to generator contracts **15** and **16** (Bootbox 28869ca2). Writes for contract 16 only.
+
+### Changed
+
+- **Bootbox's new places and words.** The phone app is `phone/` (its interface `phone/ui`), Users are
+  `Kernel\Users\Users`, organizations are `Kernel\Organizations`, and `organisation` in a spec's scope is read as
+  `organization`. The release check runs Bootbox's `tools/examples`.
+- **Web.** Forms draw each field with the kit's `<Field>` (its import is the skeleton's), links are `RecordLink`,
+  a list's link columns fold (`foldSlot`), and dates use the reader's locale.
+- **Phone.** Each form field is a `<FormField>` that a form opened with settings may fill, lock, hide or disable; the
+  sheet's `context` slot and module.ts's `forms` slot are written; `Label` is imported only when the status field
+  draws it; dates use the reader's locale.
+
+### Added
+
+- **Spec keys.** `workflow.name`, `workflow.name_sw`, `workflow.names`; `form_context` (the link columns a form
+  opened with settings may lock or hide); `import` (`fields`, `match`: the columns a file of records may fill and the
+  ones that find an existing record). Each is checked and reaches module.json; `import` also makes the web list offer
+  the import.
+
 ## v3.28.0 — 2026-11-26
 
 Found by building a point of sale end to end: generator contract **14**.

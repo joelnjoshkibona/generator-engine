@@ -10,7 +10,7 @@ final class BootboxModuleResolver implements ModuleResolver
 {
     private const REGISTRY = 'App\Platform\Modules\ModuleRegistry';
 
-    private const ORGANISATION_TRAIT = 'App\Modules\Kernel\Tenancy\Organizations\Traits\BelongsToOrganization';
+    private const ORGANISATION_TRAIT = 'App\Modules\Kernel\Organizations\Organizations\Traits\BelongsToOrganization';
 
     /** @param array<string, array>|null $modules a registry's all(), or null to ask the host's */
     public function __construct(private ?array $modules = null) {}
@@ -71,7 +71,7 @@ final class BootboxModuleResolver implements ModuleResolver
             return 'location';
         }
 
-        return $this->isOrganisationScoped($module) ? 'organisation' : 'global';
+        return $this->isOrganisationScoped($module) ? 'organization' : 'global';
     }
 
     public function isOrganisationScoped(string $module): bool

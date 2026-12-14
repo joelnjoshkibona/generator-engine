@@ -34,7 +34,7 @@ final class ValidationRules
                 $wf = $spec->workflow();
                 $rules = $edit ? ['sometimes', 'required', 'integer'] : ['nullable', 'integer'];
                 $rules[] = ['rule' => 'exists', 'table' => "{$wf['key']}_statuses", 'column' => 'id', 'scoped' => true];
-                $comment = $edit ? 'P47' : 'P47: absent on create = the first status';
+                $comment = $edit ? "a status from the organization's own table" : 'absent on create = the first status';
                 $entries[] = ['field' => $column['name'], 'rules' => $rules, 'comment' => $comment];
 
                 continue;
@@ -77,7 +77,7 @@ final class ValidationRules
                     // P131: the media's uuid, a file in the organisation's library
                     $rules[] = 'string';
                     $rules[] = ['rule' => 'exists', 'table' => 'media', 'column' => 'uuid', 'scoped' => true];
-                    $comment = 'P131: a file in the Media library, by its uuid';
+                    $comment = 'a file in the Media library, by its uuid';
                     break;
                 case 'enum':
                     $rules[] = ['rule' => 'in', 'values' => array_values($column['values'] ?? [])];

@@ -123,15 +123,15 @@ class BootboxTargetTest extends TestCase
         $dir = sys_get_temp_dir().'/gen-contract-'.uniqid();
         mkdir($dir);
         try {
-            file_put_contents("{$dir}/kit.json", '{"generator_contract": 14}');
-            $this->assertSame(14, BootboxGenerator::contract("{$dir}/kit.json"));
-            foreach (['{"generator_contract": 13}', '{"generator_contract": 15}', '{}'] as $kit) {
+            file_put_contents("{$dir}/kit.json", '{"generator_contract": 16}');
+            $this->assertSame(16, BootboxGenerator::contract("{$dir}/kit.json"));
+            foreach (['{"generator_contract": 15}', '{"generator_contract": 17}', '{}'] as $kit) {
                 file_put_contents("{$dir}/kit.json", $kit);
                 try {
                     BootboxGenerator::contract("{$dir}/kit.json");
                     $this->fail("accepted {$kit}");
                 } catch (RuntimeException $e) {
-                    $this->assertStringContainsString('this generator writes for 14', $e->getMessage());
+                    $this->assertStringContainsString('this generator writes for 16', $e->getMessage());
                 }
             }
         } finally {
@@ -145,6 +145,40 @@ class BootboxTargetTest extends TestCase
         $spec = CoreTest::tasks(['phone' => true, 'sync' => true, 'lines' => ['kind' => 'sale', 'item_module' => 'Projects', 'item_price' => 'price']]);
         $manifest = \Blutrixx\GeneratorEngine\Targets\Bootbox\ManifestMerger::merge(['key' => 'Tasks', 'menu' => [], 'sync' => []], $spec, new ArrayModuleResolver);
         $this->assertSame(['Users', 'Locations', ['module' => 'Projects', 'columns' => ['price']]], $manifest['sync']['reference']);
+    }
+
+    public function test_contract_15_keys_reach_the_manifest_and_are_checked(): void
+    {
+        $merge = fn (ModuleSpec $spec, array $manifest = ['key' => 'Tasks', 'menu' => []]) => \Blutrixx\GeneratorEngine\Targets\Bootbox\ManifestMerger::merge($manifest, $spec, new ArrayModuleResolver);
+        // the workflow's name is what Settings calls it
+        $wf = ['key' => 'task', 'name' => 'Tasks', 'name_sw' => 'Kazi', 'statuses' => [['code' => 'open', 'label' => 'Open']]];
+        $this->assertSame(['name', 'name_sw', 'table', 'statuses'], array_keys($merge(CoreTest::tasks(['workflow' => $wf]))['workflows']['task']));
+        $this->assertSame(['table', 'statuses'], array_keys($merge(CoreTest::tasks())['workflows']['task']));
+        // a form opened with settings: each field with the module whose record it names
+        $this->assertSame(['location_id' => 'Locations', 'assignee_id' => 'Users'], $merge(CoreTest::tasks(['form_context' => ['location_id', 'assignee_id']]))['form_context']);
+        $this->assertArrayNotHasKey('form_context', $merge(CoreTest::tasks(), ['key' => 'Tasks', 'menu' => [], 'form_context' => ['x' => 'Y']]));
+        // a file of records: the fields it may fill, required as the form requires them
+        $import = $merge(CoreTest::tasks(['import' => ['fields' => ['name', 'description', 'task_status_id', 'due_date', 'assignee_id', 'location_id'], 'match' => ['name']]]))['import'];
+        $this->assertSame([
+            ['key' => 'name', 'label' => 'tasks.columns.name', 'required' => true],
+            ['key' => 'description', 'label' => 'tasks.columns.description'],
+            ['key' => 'task_status_id', 'label' => 'tasks.columns.status', 'choices' => 'workflow'],
+            ['key' => 'due_date', 'label' => 'tasks.columns.due'],
+            ['key' => 'assignee_id', 'label' => 'tasks.columns.assignee', 'by' => ['email', 'name']],
+            ['key' => 'location_id', 'label' => 'tasks.columns.location', 'required' => true, 'by' => ['name', 'code']],
+        ], $import['fields']);
+        $this->assertSame(['name'], $import['match']);
+        $this->assertArrayNotHasKey('import', $merge(CoreTest::tasks(), ['key' => 'Tasks', 'menu' => [], 'import' => ['fields' => []]]));
+
+        foreach ([['form_context' => ['name']], ['form_context' => ['nope_id']], ['scope' => 'organization', 'form_context' => ['location_id']],
+            ['import' => ['fields' => []]], ['import' => ['fields' => ['nope']]], ['import' => ['fields' => ['name'], 'match' => ['description']]]] as $bad) {
+            try {
+                CoreTest::tasks($bad);
+                $this->fail('accepted '.json_encode($bad));
+            } catch (\InvalidArgumentException $e) {
+                $this->assertStringContainsString('generator.json', $e->getMessage());
+            }
+        }
     }
 
     public function test_the_calendar_key_names_date_columns_and_is_the_generators_in_the_manifest(): void // P128
@@ -303,7 +337,7 @@ class BootboxTargetTest extends TestCase
         $root = sys_get_temp_dir().'/gen-sync-'.uniqid();
         $dir = "{$root}/api/app/Modules/Custom/Work/Tasks";
         mkdir($dir, 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 14}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 16}');
         $spec = "{$root}/tasks.json";
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('the skeleton exists'), fn () => null);
         try {
@@ -352,8 +386,8 @@ class BootboxTargetTest extends TestCase
         $app = $api === '' ? $root : "{$root}/{$api}";
         mkdir($app, 0755, true);
         mkdir("{$outer}/web/scripts", 0755, true); // not the product's: never used
-        mkdir("{$outer}/mobile", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 14}');
+        mkdir("{$outer}/phone", 0755, true);
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 16}');
         $said = [];
         $generator = new BootboxGenerator($app, new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null,
             function (string $line) use (&$said) {
@@ -373,8 +407,8 @@ class BootboxTargetTest extends TestCase
     {
         $root = sys_get_temp_dir().'/gen-phone-'.uniqid();
         mkdir("{$root}/api", 0755, true);
-        mkdir("{$root}/mobile/resources/spa", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 14}');
+        mkdir("{$root}/phone/ui", 0755, true);
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 16}');
         $ran = [];
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null, null,
             function (array $args, string $cwd) use (&$ran) {
@@ -386,7 +420,7 @@ class BootboxTargetTest extends TestCase
             $generator->generateApps(CoreTest::tasks(['phone' => true]), new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver);
             $this->fail('the phone side was not reached');
         } catch (\RuntimeException $e) {
-            $this->assertStringContainsString("no phone app at {$root}/mobile/resources/spa", $e->getMessage());
+            $this->assertStringContainsString("no phone app at {$root}/phone/ui", $e->getMessage());
         } finally {
             exec('rm -rf '.escapeshellarg($root));
         }

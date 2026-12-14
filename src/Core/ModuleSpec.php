@@ -23,9 +23,10 @@ final class ModuleSpec
                 throw new InvalidArgumentException("generator.json: '{$key}' is required");
             }
         }
-        $scope = $spec['scope'] ?? 'organisation';
-        if (! in_array($scope, ['organisation', 'location', 'global'], true)) {
-            throw new InvalidArgumentException("generator.json: scope '{$scope}' is not organisation, location or global");
+        // contract 15 (kit P139): American spelling; a spec written before it still says organisation
+        $scope = $spec['scope'] = ($spec['scope'] ?? 'organization') === 'organisation' ? 'organization' : ($spec['scope'] ?? 'organization');
+        if (! in_array($scope, ['organization', 'location', 'global'], true)) {
+            throw new InvalidArgumentException("generator.json: scope '{$scope}' is not organization, location or global");
         }
         foreach (['morphs' => 'polymorphic relations', 'file_columns' => 'file columns', 'delegations' => "related-record tabs: the child declares its tab with 'tab_on' (P86)"] as $key => $what) {
             if (! empty($spec[$key])) {
@@ -45,7 +46,7 @@ final class ModuleSpec
         }
         $taken = [
             'version' => "every record's own version (the skeleton's, for saving over a newer copy); name it something else, such as spec_version",
-            'organization_id' => "the skeleton's: set scope to organisation",
+            'organization_id' => "the skeleton's: set scope to organization",
             'location_id' => "the skeleton's: set scope to location",
             'created_by_id' => "the skeleton's: every record keeps who made it",
             'updated_by_id' => "the skeleton's: every record keeps who changed it last",
@@ -53,6 +54,33 @@ final class ModuleSpec
         foreach ($spec['columns'] as $c) {
             if (isset($taken[$c['name'] ?? ''])) {
                 throw new InvalidArgumentException("generator.json: column '{$c['name']}' is {$taken[$c['name']]}");
+            }
+        }
+        // contract 15: the fields a form opened with settings may lock or hide (P100), and the fields a file may fill (P152)
+        $own = array_column($spec['columns'], null, 'name');
+        $linked = fn (string $n): bool => ($n === 'location_id' && $scope === 'location') || (isset($own[$n]) && ColumnTypes::kind($own[$n]) === 'foreign');
+        foreach ((array) ($spec['form_context'] ?? []) as $n) {
+            if (! is_string($n) || ! $linked($n)) {
+                throw new InvalidArgumentException("generator.json: form_context '".(is_string($n) ? $n : '?')."' is not a link to another module (a foreignId column, or location_id on a location-scoped module)");
+            }
+        }
+        if (isset($spec['import'])) {
+            $imp = $spec['import'];
+            if (! is_array($imp) || empty($imp['fields']) || ! is_array($imp['fields'])) {
+                throw new InvalidArgumentException("generator.json: import needs 'fields', the columns a file may fill");
+            }
+            foreach ($imp['fields'] as $n) {
+                if (! is_string($n) || ! (isset($own[$n]) || ($n === 'location_id' && $scope === 'location'))) {
+                    throw new InvalidArgumentException("generator.json: import field '".(is_string($n) ? $n : '?')."' is not a column of the module");
+                }
+                if (isset($own[$n]) && in_array(ColumnTypes::kind($own[$n]), ['media', 'json'], true)) {
+                    throw new InvalidArgumentException("generator.json: import field '{$n}' is a file or JSON column, which a file of records cannot fill");
+                }
+            }
+            foreach ((array) ($imp['match'] ?? []) as $n) {
+                if (! in_array($n, $imp['fields'], true)) {
+                    throw new InvalidArgumentException("generator.json: import match '{$n}' is not one of the import's fields");
+                }
             }
         }
         if (isset($spec['calendar'])) {
@@ -280,7 +308,7 @@ final class ModuleSpec
 
     public function scope(): string
     {
-        return $this->spec['scope'] ?? 'organisation';
+        return $this->spec['scope'] ?? 'organization';
     }
 
     public function isOrganisationScoped(): bool
@@ -449,6 +477,22 @@ final class ModuleSpec
     public function workflow(): ?array
     {
         return $this->spec['workflow'] ?? null;
+    }
+
+    /** contract 15 (P100): the link columns a form opened with settings may lock, hide or disable. @return list<string> */
+    public function formContext(): array
+    {
+        return array_values((array) ($this->spec['form_context'] ?? []));
+    }
+
+    /** contract 15 (P152): the columns a file may fill and the ones that find an existing record. @return array{fields: list<string>, match: list<string>}|null */
+    public function import(): ?array
+    {
+        if (! isset($this->spec['import'])) {
+            return null;
+        }
+
+        return ['fields' => array_values($this->spec['import']['fields']), 'match' => array_values((array) ($this->spec['import']['match'] ?? []))];
     }
 
     public function search(): ?array

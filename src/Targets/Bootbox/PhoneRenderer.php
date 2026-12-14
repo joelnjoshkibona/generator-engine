@@ -53,7 +53,7 @@ final class PhoneRenderer
         // P133: a place in the bottom bar only when the spec gives one (phone.tab, by order)
         $order = $this->spec->phoneTab();
         $tabs = $order === null ? "  tabs: [],\n" : "  tabs: [{ key: '{$this->kebab}', title: '{$this->ns}.title', icon, path: '/{$this->kebab}', perm: '{$this->spec->key()}.list', order: {$order} }],\n";
-        $slots['module.ts'] = ['menu' => "const icon = '{$this->spec->icon()}'\n", 'tabs' => $tabs, 'actions' => $this->actions(), 'tab-on' => $this->tabOn()];
+        $slots['module.ts'] = ['menu' => "const icon = '{$this->spec->icon()}'\n", 'tabs' => $tabs, 'actions' => $this->actions(), 'forms' => $this->forms(), 'tab-on' => $this->tabOn()];
 
         return ['slots' => $slots, 'imports' => $imports, 'rules' => $this->rules(), 'saving' => $this->saving(), 'locales' => $this->locales()];
     }
@@ -90,7 +90,7 @@ final class PhoneRenderer
             'boolean' => 'boolean',
             'enum' => implode(' | ', array_map(fn ($v) => "'{$v}'", $c['values'] ?? [])) ?: 'string',
             'json' => 'unknown',
-            'media' => 'string', // P131: the server's media uuid, or `local:<id>` for a file kept on the phone
+            'media' => 'string', // the server's media uuid, or `local:<id>` for a file kept on the phone
             default => 'string',
         };
 
@@ -124,7 +124,7 @@ final class PhoneRenderer
             $types .= "/** A related record as the API sends it: its label. */\nexport interface Link {\n  id: number\n  uuid: string\n{$fields}}\n";
         }
         if (($wf = $this->spec->workflow()) !== null) {
-            $types .= ($types === '' ? '' : "\n")."/** P47: the {$wf['key']} workflow's statuses as the module declares them, for phone mode (P124). */\n"
+            $types .= ($types === '' ? '' : "\n")."/** the {$wf['key']} workflow's statuses as the module declares them, for phone mode. */\n"
                 .'export const STATUSES: import(\'@/app/lib/workflowStatuses\').DeclaredStatus[] = ['."\n";
             foreach ($wf['statuses'] as $st) {
                 $sw = isset($st['label_sw']) ? "'".addslashes($st['label_sw'])."'" : 'null';
@@ -165,13 +165,14 @@ final class PhoneRenderer
             $setup .= "const statuses = useWorkflow('{$this->spec->workflow()['key']}', STATUSES)\n";
         }
         if ($dates !== []) {
-            $setup .= "const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale.value === 'sw' ? 'sw-TZ' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')\n";
+            $imports['@/app/i18n'] = ['intl']; // contract 15: dates follow the language through one place
+            $setup .= "const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(intl(locale.value), { day: 'numeric', month: 'short', year: 'numeric' }) : '')\n";
         }
         $tabs = '';
         if ($wf !== null) {
             $imports['vue'] = ['computed'];
             $imports['@/components/ui/Seg.vue'] = ['default:Seg'];
-            $setup .= "/* P24: the status quick tabs, All first; a tab filters the list by its status. */\n"
+            $setup .= "/* the status quick tabs, All first; a tab filters the list by its status. */\n"
                 ."const tab = ref('all')\n"
                 ."const tabs = computed(() => [{ id: 'all', label: t('{$ns}.tabs.all') }, ...statuses.rows.value.map((s) => ({ id: String(s.id), label: statuses.label(s, locale.value) }))])\n"
                 ."function pickTab(id: string) {\n  tab.value = id\n  if (id === 'all') delete L.state.filters.{$wf['name']}\n  else L.state.filters.{$wf['name']} = { operator: 'in', value: [Number(id)] }\n}\n";
@@ -224,13 +225,14 @@ final class PhoneRenderer
             $setup .= "const statuses = useWorkflow('{$this->spec->workflow()['key']}', STATUSES)\n";
         }
         if ($dates !== []) {
-            $setup .= "const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale.value === 'sw' ? 'sw-TZ' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')\n";
+            $imports['@/app/i18n'] = ['intl']; // contract 15: dates follow the language through one place
+            $setup .= "const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(intl(locale.value), { day: 'numeric', month: 'short', year: 'numeric' }) : '')\n";
         }
         $header = '';
         if ($wf !== null) {
             $setup .= "const status = computed(() => statuses.byId(rec.value?.{$wf['name']}))\n"
                 ."const workflow = { statuses, statusColumn: '{$wf['name']}' }\n"
-                ."// P133 (amended): a record in a locked status (approved, paid) is not edited\n"
+                ."// A record in a locked status (approved, paid) is not edited\n"
                 ."const locked = computed(() => !!status.value && statuses.locked(status.value))\n";
             $header = self::I6."<span v-if=\"status\" :class=\"['inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', TONES[status.tone].cls]\" data-testid=\"record-status\"><span :class=\"['h-1.5 w-1.5 rounded-full', TONES[status.tone].dot]\"></span>{{ statuses.label(status, locale) }}</span>\n";
         } else {
@@ -367,10 +369,10 @@ final class PhoneRenderer
                 $parts[] = 'status: '.$q($a['status']);
             }
             if ($a['reverses'] !== null) {
-                $parts[] = 'reverses: '.$q($a['reverses']); // P134: it needs the server
+                $parts[] = 'reverses: '.$q($a['reverses']); // it needs the server
             }
             if ($a['from'] !== null) {
-                $parts[] = 'from: ['.implode(', ', array_map($q, $a['from'])).']'; // P84: offered only from these statuses
+                $parts[] = 'from: ['.implode(', ', array_map($q, $a['from'])).']'; // offered only from these statuses
             }
             if ($a['fields'] !== []) {
                 $parts[] = 'fields: ['.implode(', ', array_map(fn (string $f) => $this->actionField($f, $q), $a['fields'])).']';
@@ -461,13 +463,28 @@ final class PhoneRenderer
         return ["<Row v-if=\"{$when}\" :k=\"{$k}\" :v=\"{$v}\"{$mono} />", $when, $imports];
     }
 
+    /** Contract 16: the module's form, opened with settings; `fixable` is the spec's form_context (field: its module). */
+    private function forms(): string
+    {
+        $fixable = [];
+        foreach ($this->spec->formContext() as $field) {
+            // the skeleton's location_id is not among the spec's columns
+            $module = $field === 'location_id' ? 'Locations' : ($this->spec->column($field)['relatedModule'] ?? null);
+            if ($module !== null) {
+                $fixable[] = "{$field}: '{$module}'";
+            }
+        }
+
+        return "  forms: { create: { component: () => import('./screens/{$this->s}Sheet.vue'), title: '{$this->ns}.new', fixable: ".($fixable === [] ? '{}' : '{ '.implode(', ', $fixable).' }')." } },\n";
+    }
+
     private function sheet(): array
     {
         $ns = $this->ns;
         $k = $this->kebab;
         $imports = [];
         $setup = $state = $reset = $get = $apply = $input = $fields = '';
-        $valid = [];
+        $valid = $context = [];
         // P133 (amended 2026-11-23): the status as the web form has it (Sections::formStatuses): not on create, on edit only
         // the statuses no action leads to, left out when none is left; the lookup also serves the lines' lock
         ['byAction' => $byAction, 'inForm' => $statusInForm] = Sections::formStatuses($this->spec);
@@ -483,15 +500,20 @@ final class PhoneRenderer
         $vias = array_column($this->spec->tabOn(), 'via');
         foreach ($this->fields() as $c) {
             if (ColumnTypes::kind($c) === 'json' || $this->spec->fill($c) !== null || (ColumnTypes::kind($c) === 'workflow' && ! $statusInForm)) {
-                continue; // P125: never a form field, on the phone either; P133: nor a column the system fills, nor a status set by actions alone
+                continue; // never a form field, on the phone either; P133: nor a column the system fills, nor a status set by actions alone
             }
             $n = $c['name'];
             $kind = ColumnTypes::kind($c);
             $nullable = ! empty($c['nullable']);
             $label = "t('{$ns}.{$this->short($c)}')";
             $err = self::I8."<ErrorLine :show=\"!!errors.{$n}\">{{ errors.{$n} }}</ErrorLine>\n";
-            $open = self::I6."<div>\n".self::I8."<Label>{{ {$label} }}</Label>\n";
+            // contract 16: a field drawn as the form's settings say (locked, hidden, disabled), under its label
+            $open = self::I6."<FormField name=\"{$n}\" :label=\"{$label}\" :context=\"context\">\n";
+            $close = self::I6."</FormField>\n";
             $get .= self::I4."{$n}: {$n}.value,\n";
+            if ($kind !== 'workflow') {
+                $context[] = $n;
+            }
             $apply .= self::I4."{$n}.value = p.{$n}\n";
             $dflt = fn (string $none): string => ($d = ColumnTypes::defaultValue($c)) === null ? $none : ColumnTypes::jsDefault($d); // a new record starts on the spec's default
             switch ($kind) {
@@ -501,13 +523,14 @@ final class PhoneRenderer
                     $input .= self::I8."...({$n}.value !== null ? { {$n}: {$n}.value } : {}),\n";
                     $fields .= self::I6."<div v-if=\"row\">\n".self::I8."<Label>{{ {$label} }}</Label>\n".self::I8."<OptionPick :model-value=\"{$n}\" :options=\"statusOptions\" :label=\"{$label}\" :placeholder=\"t('{$ns}.{$this->short($c)}First')\" testid=\"{$k}-{$n}\" @update:model-value=\"(v) => ({$n} = v === null ? null : Number(v))\" />\n".$err.self::I6."</div>\n";
                     $imports['@/components/ui/OptionPick.vue'] = ['default:OptionPick'];
+                    $imports['@/components/ui/Label.vue'] = ['default:Label'];
                     break;
                 case 'enum':
                     $state .= "const {$n} = ref<string | null>(null)\n";
                     $reset .= self::I2."{$n}.value = props.row?.{$n} ?? ".$dflt('null')."\n";
                     $input .= self::I8."{$n}: {$n}.value,\n";
                     $options = '['.implode(', ', array_map(fn ($v) => "{ value: '{$v}', label: t('{$ns}.values.{$this->short($c)}.{$v}') }", array_values($c['values'] ?? []))).']';
-                    $fields .= $open.self::I8."<OptionPick :model-value=\"{$n}\" :options=\"{$options}\" :label=\"{$label}\"".($nullable ? ' nullable' : '')." testid=\"{$k}-{$n}\" @update:model-value=\"(v) => ({$n} = v === null ? null : String(v))\" />\n".$err.self::I6."</div>\n";
+                    $fields .= $open.self::I8."<OptionPick :model-value=\"{$n}\" :options=\"{$options}\" :label=\"{$label}\"".($nullable ? ' nullable' : '')." testid=\"{$k}-{$n}\" @update:model-value=\"(v) => ({$n} = v === null ? null : String(v))\" />\n".$err.$close;
                     $imports['@/components/ui/OptionPick.vue'] = ['default:OptionPick'];
                     if (! $nullable) {
                         $valid[] = "{$n}.value !== null";
@@ -518,7 +541,7 @@ final class PhoneRenderer
                     $state .= "const {$n} = ref<string | null>(null)\n";
                     $reset .= self::I2."{$n}.value = props.row?.{$n} ?? null\n";
                     $input .= self::I8."{$n}: {$n}.value,\n";
-                    $fields .= $open.self::I8."<MediaField v-model=\"{$n}\" :label=\"{$label}\" accept=\"".(($c['accept'] ?? 'image') === 'any' ? 'any' : 'image')."\" testid=\"{$k}-{$n}\" />\n".$err.self::I6."</div>\n";
+                    $fields .= $open.self::I8."<MediaField v-model=\"{$n}\" :label=\"{$label}\" accept=\"".(($c['accept'] ?? 'image') === 'any' ? 'any' : 'image')."\" testid=\"{$k}-{$n}\" />\n".$err.$close;
                     $imports['@/components/ui/MediaField.vue'] = ['default:MediaField'];
                     break;
                 case 'date':
@@ -526,7 +549,7 @@ final class PhoneRenderer
                     $state .= "const {$n} = ref<string | null>(null)\n";
                     $reset .= self::I2."{$n}.value = props.row?.{$n} ?? null\n";
                     $input .= self::I8."{$n}: {$n}.value,\n";
-                    $fields .= $open.self::I8."<DateField v-model=\"{$n}\" :label=\"{$label}\"".($nullable ? ' nullable' : '')." testid=\"{$k}-{$n}\" />\n".$err.self::I6."</div>\n";
+                    $fields .= $open.self::I8."<DateField v-model=\"{$n}\" :label=\"{$label}\"".($nullable ? ' nullable' : '')." testid=\"{$k}-{$n}\" />\n".$err.$close;
                     $imports['@/components/ui/DateField.vue'] = ['default:DateField'];
                     if (! $nullable) {
                         $valid[] = "{$n}.value !== null";
@@ -542,22 +565,22 @@ final class PhoneRenderer
                     $pick = self::I8."<RecordPick v-model=\"{$n}\" module=\"{$module}\" :label=\"{$label}\"".($lcol !== 'name' ? " label-column=\"{$lcol}\"" : '')." :display=\"row?.{$rel}?.{$lcol}\"".($nullable ? ' nullable' : '')." testid=\"{$k}-{$n}\" />\n";
                     $imports['@/components/ui/RecordPick.vue'] = ['default:RecordPick'];
                     if (! empty($c['_location'])) {
-                        // a phone with no server has no locations (P124): the record is the phone's
+                        // a phone with no server has no locations: the record is the phone's
                         $imports['@/app/data'] = ['DATA_MODE'];
-                        $fields .= self::I6."<!-- a phone with no server has no locations (P124): the record is the phone's -->\n"
-                            .self::I6."<div v-if=\"DATA_MODE !== 'phone'\">\n".self::I8."<Label>{{ {$label} }}</Label>\n".$pick.$err.self::I6."</div>\n";
+                        $fields .= self::I6."<!-- a phone with no server has no locations: the record is the phone's -->\n"
+                            .self::I6."<FormField v-if=\"DATA_MODE !== 'phone'\" name=\"{$n}\" :label=\"{$label}\" :context=\"context\">\n".$pick.$err.$close;
                         $valid[] = "(DATA_MODE === 'phone' || {$n}.value !== null)";
                         break;
                     }
                     if (in_array($n, $vias, true)) {
                         // P86, P130: made from its parent's tab, the link is the parent's, set and locked
-                        $fields .= self::I6."<div v-if=\"!parent\">\n".self::I8."<Label>{{ {$label} }}</Label>\n".$pick.$err.self::I6."</div>\n";
+                        $fields .= self::I6."<FormField v-if=\"!parent\" name=\"{$n}\" :label=\"{$label}\" :context=\"context\">\n".$pick.$err.$close;
                         if (! $nullable) {
                             $valid[] = "(!!props.parent || {$n}.value !== null)";
                         }
                         break;
                     }
-                    $fields .= $open.$pick.$err.self::I6."</div>\n";
+                    $fields .= $open.$pick.$err.$close;
                     if (! $nullable) {
                         $valid[] = "{$n}.value !== null";
                     }
@@ -575,7 +598,7 @@ final class PhoneRenderer
                     $state .= "const {$n} = ref('')\n";
                     $reset .= self::I2."{$n}.value = props.row?.{$n} != null ? String(props.row.{$n}) : ".$dflt("''")."\n";
                     $input .= self::I8."{$n}: ".($nullable ? "{$n}.value === '' ? null : Number({$n}.value)" : "Number({$n}.value)").",\n";
-                    $fields .= $open.self::I8."<input v-model=\"{$n}\" type=\"text\" inputmode=\"decimal\" :class=\"INPUT\" :aria-label=\"{$label}\" data-testid=\"{$k}-{$n}\" />\n".$err.self::I6."</div>\n";
+                    $fields .= $open.self::I8."<input v-model=\"{$n}\" type=\"text\" inputmode=\"decimal\" :class=\"INPUT\" :aria-label=\"{$label}\" data-testid=\"{$k}-{$n}\" />\n".$err.$close;
                     $imports['@/app/lib/systemInput'][] = 'INPUT';
                     if (! $nullable) {
                         $valid[] = "{$n}.value !== ''";
@@ -585,7 +608,7 @@ final class PhoneRenderer
                     $state .= "const {$n} = ref('')\n";
                     $reset .= self::I2."{$n}.value = props.row?.{$n} ?? ".$dflt("''")."\n";
                     $input .= self::I8."{$n}: {$n}.value.trim()".($nullable ? ' || null' : '').",\n";
-                    $fields .= $open.self::I8."<textarea v-model=\"{$n}\" :class=\"TEXTAREA\" :aria-label=\"{$label}\" data-testid=\"{$k}-{$n}\" />\n".$err.self::I6."</div>\n";
+                    $fields .= $open.self::I8."<textarea v-model=\"{$n}\" :class=\"TEXTAREA\" :aria-label=\"{$label}\" data-testid=\"{$k}-{$n}\" />\n".$err.$close;
                     $imports['@/app/lib/systemInput'][] = 'TEXTAREA';
                     if (! $nullable) {
                         $valid[] = "{$n}.value.trim().length > 0";
@@ -595,7 +618,7 @@ final class PhoneRenderer
                     $state .= "const {$n} = ref('')\n";
                     $reset .= self::I2."{$n}.value = props.row?.{$n} ?? ".$dflt("''")."\n";
                     $input .= self::I8."{$n}: {$n}.value.trim()".($nullable ? ' || null' : '').",\n";
-                    $fields .= $open.self::I8."<input v-model=\"{$n}\" type=\"text\" :class=\"INPUT\" :aria-label=\"{$label}\" data-testid=\"{$k}-{$n}\" />\n".$err.self::I6."</div>\n";
+                    $fields .= $open.self::I8."<input v-model=\"{$n}\" type=\"text\" :class=\"INPUT\" :aria-label=\"{$label}\" data-testid=\"{$k}-{$n}\" />\n".$err.$close;
                     $imports['@/app/lib/systemInput'][] = 'INPUT';
                     if (! $nullable) {
                         $valid[] = "{$n}.value.trim().length > 0";
@@ -634,6 +657,8 @@ final class PhoneRenderer
         return [[
             'setup' => $setup, 'state' => $state, 'reset' => $reset, 'draft-get' => $get, 'draft-apply' => $apply,
             'valid' => self::I2.'return '.($valid === [] ? 'true' : implode(' && ', $valid))."\n", 'input' => $input, 'fields' => $fields,
+            // contract 16: a new record opened with settings takes them (the form's own fields, the workflow status left out)
+            'context' => self::I2.'if (!props.row) applyContext(props.context, { '.implode(', ', $context)." })\n",
         ], $imports];
     }
 

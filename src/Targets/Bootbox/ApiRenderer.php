@@ -100,7 +100,7 @@ final class ApiRenderer
         if (($wf = $this->spec->workflow()) !== null) {
             $imports[] = self::HAS_WORKFLOW_STATUS;
             $traits[] = 'HasWorkflowStatus';
-            $constants = "\n".self::I4."/** P47: its status is the {$wf['key']} workflow's ({$wf['key']}_statuses); code compares the code, never the label. */\n"
+            $constants = "\n".self::I4."/** its status is the {$wf['key']} workflow's ({$wf['key']}_statuses); code compares the code, never the label. */\n"
                 .self::I4."public const WORKFLOW = '{$wf['key']}';\n";
         }
         if (($l = $this->spec->lines()) !== null) {
@@ -114,27 +114,27 @@ final class ApiRenderer
                 $lock = '; changed only while it is '.$this->statusLabel($l['editable_status']);
                 $entry .= ", 'editable_status' => '{$l['editable_status']}'";
             }
-            $constants .= "\n".self::I4."/** P115: its lines ({$this->spec->linesTable()}), saved with it by every create and edit{$lock}. */\n"
+            $constants .= "\n".self::I4."/** its lines ({$this->spec->linesTable()}), saved with it by every create and edit{$lock}. */\n"
                 .self::I4."public const LINES = [{$entry}];\n";
         }
         if (($n = $this->spec->number()) !== null) {
             $imports[] = 'App\\Platform\\Models\\Concerns\\HasDocumentNumber';
             $traits[] = 'HasDocumentNumber';
-            $constants .= "\n".self::I4."/** P115: its number ({$n['prefix']}-2026-0001), made when it is created. */\n"
+            $constants .= "\n".self::I4."/** its number ({$n['prefix']}-2026-0001), made when it is created. */\n"
                 .self::I4."public const NUMBER = ['column' => '{$n['column']}', 'prefix' => '{$n['prefix']}'];\n";
         }
         if (($media = $this->spec->media()) !== []) {
             $imports[] = 'App\\Platform\\Models\\Concerns\\HasMediaColumns';
             $traits[] = 'HasMediaColumns';
             $entries = implode(', ', array_map(fn ($n, $a) => "'{$n}' => '{$a}'", array_keys($media), $media));
-            $constants .= "\n".self::I4."/** P131: files in the Media library, stored as <name>_media_id and sent as the media's uuid. */\n"
+            $constants .= "\n".self::I4."/** files in the Media library, stored as <name>_media_id and sent as the media's uuid. */\n"
                 .self::I4."public const MEDIA = [{$entries}];\n";
         }
         $byUser = array_values(array_map(fn ($c) => $c['name'], array_filter($this->spec->columns(), fn ($c) => $this->spec->fill($c) === 'user')));
         if ($byUser !== []) {
             $imports[] = 'App\\Platform\\Models\\Concerns\\FillsSignedInUser';
             $traits[] = 'FillsSignedInUser';
-            $constants .= "\n".self::I4."/** P133: set to the signed-in user when a record is made, never from a form. */\n"
+            $constants .= "\n".self::I4."/** set to the signed-in user when a record is made, never from a form. */\n"
                 .self::I4."public const FILLED_BY_USER = ['".implode("', '", $byUser)."'];\n";
         }
         if ($this->spec->labelColumn() !== 'name') {
@@ -151,12 +151,12 @@ final class ApiRenderer
             }
         }
         if ($this->spec->priced()) {
-            $casts += ['subtotal' => 'decimal:2', 'tax' => 'decimal:2', 'total' => 'decimal:2']; // P115: the server's figures
+            $casts += ['subtotal' => 'decimal:2', 'tax' => 'decimal:2', 'total' => 'decimal:2']; // the server's figures
         }
         $castLine = self::I4.'protected $casts = ['.implode(', ', array_map(fn ($f, $c) => "'{$f}' => '{$c}'", array_keys($casts), $casts))."];\n";
 
-        $relations = [$this->belongsTo('creator', 'App\Modules\Core\People\Users\UsersModel', 'created_by_id'), $this->belongsTo('updater', 'App\Modules\Core\People\Users\UsersModel', 'updated_by_id')];
-        $imports[] = 'App\Modules\Core\People\Users\UsersModel';
+        $relations = [$this->belongsTo('creator', 'App\Modules\Kernel\Users\Users\UsersModel', 'created_by_id'), $this->belongsTo('updater', 'App\Modules\Kernel\Users\Users\UsersModel', 'updated_by_id')];
+        $imports[] = 'App\Modules\Kernel\Users\Users\UsersModel';
         foreach ($this->spec->foreignKeys() as $c) {
             $class = $this->modules->modelClass($c['relatedModule']);
             $imports[] = $class;
@@ -244,8 +244,8 @@ final class ApiRenderer
             $kind = ColumnTypes::kind($c);
             $index = in_array($kind, ['foreign', 'workflow', 'media'], true) ? '->index()' : '';
             $comment = match ($kind) {
-                'workflow' => ' // P47: the '.$this->spec->workflow()['key'].' workflow',
-                'media' => ' // P131: media.id (sent and read as the media uuid)',
+                'workflow' => ' // the '.$this->spec->workflow()['key'].' workflow',
+                'media' => ' // media.id (sent and read as the media uuid)',
                 'foreign' => ' // '.$this->modules->table($c['relatedModule']).'.id',
                 default => '',
             };
@@ -266,10 +266,10 @@ final class ApiRenderer
         }
 
         if (($n = $this->spec->number()) !== null) {
-            $out .= self::I12."\$table->string('{$n['column']}', 30)->unique(); // P115: made on create ({$n['prefix']}-2026-0001)\n";
+            $out .= self::I12."\$table->string('{$n['column']}', 30)->unique(); // made on create ({$n['prefix']}-2026-0001)\n";
         }
         if ($this->spec->priced()) {
-            $out .= self::I12."\$table->decimal('subtotal', 14, 2)->default(0); // P115: the server's figures, from the lines\n"
+            $out .= self::I12."\$table->decimal('subtotal', 14, 2)->default(0); // the server's figures, from the lines\n"
                 .self::I12."\$table->decimal('tax', 14, 2)->default(0);\n"
                 .self::I12."\$table->decimal('total', 14, 2)->default(0);\n";
         }
@@ -351,7 +351,7 @@ final class ApiRenderer
             $fields += ['price' => "['required', 'numeric', 'min:0']", 'disc' => "['nullable', 'numeric', 'min:0', 'max:100']", 'vat' => "['nullable', 'numeric', 'min:0', 'max:100']"];
         }
         $record = strtolower($this->spec->recordLabel());
-        $out = self::I12."...\$this->lineRules([ // P115: the {$record}'s lines\n";
+        $out = self::I12."...\$this->lineRules([ // the {$record}'s lines\n";
         foreach ($fields as $f => $rule) {
             $out .= self::I12."    '{$f}' => {$rule},\n";
         }
@@ -424,7 +424,7 @@ final class ApiRenderer
                     $imports[] = $class;
                     $attrs = match ($this->modules->scope($module)) {
                         'location' => "['organization_id' => \$org->id, 'location_id' => \$org->id]",
-                        'organisation' => "['organization_id' => \$org->id]",
+                        'organization' => "['organization_id' => \$org->id]",
                         default => '',
                     };
                     $value = class_basename($class)."::factory()->create({$attrs})->id";
@@ -460,7 +460,7 @@ final class ApiRenderer
             $imports[] = $class;
             $attrs = match ($this->modules->scope($l['item_module'])) {
                 'location' => "['organization_id' => \$org->id, 'location_id' => \$org->id]",
-                'organisation' => "['organization_id' => \$org->id]",
+                'organization' => "['organization_id' => \$org->id]",
                 default => '',
             };
             $price = $this->spec->priced() ? ", 'price' => '10.50'" : '';
@@ -492,7 +492,7 @@ final class ApiRenderer
             if ($a['reverses'] !== null) {
                 $target = $this->spec->actions()[$a['reverses']]['label'];
                 $out["Services/{$class}.php"] = "<?php\n\nnamespace {$this->ns()}\\Services;\n\nuse App\\Platform\\Actions\\ReverseAction;\n\n"
-                    ."/** P134: {$a['label']} (module.json \"actions.{$key}\") undoes the {$record}'s last {$target}: all it did, and its status. Written once by the generator: this file is yours. */\n"
+                    ."/** {$a['label']} (module.json \"actions.{$key}\") undoes the {$record}'s last {$target}: all it did, and its status. Written once by the generator: this file is yours. */\n"
                     ."class {$class} extends ReverseAction {}\n";
                 continue;
             }
@@ -527,7 +527,7 @@ final class ApiRenderer
             }
             $uses = implode('', array_map(fn ($i) => "use {$i};\n", array_unique($imports)));
             $out["Services/{$class}.php"] = "<?php\n\nnamespace {$this->ns()}\\Services;\n\n{$uses}\n"
-                ."/** P84: {$a['label']} (module.json \"actions.{$key}\"): {$what}. Written once by the generator: this file is yours. */\n"
+                ."/** {$a['label']} (module.json \"actions.{$key}\"): {$what}. Written once by the generator: this file is yours. */\n"
                 ."class {$class} extends ModuleAction\n{\n{$rules}".self::I4."public function handle(Model \$record, array \$data): void\n".self::I4."{\n{$body}".self::I4."}\n}\n";
         }
 
@@ -582,13 +582,13 @@ final class ApiRenderer
 
         $gated = array_filter($actions, fn ($a) => $a['approval']);
         if ($gated !== []) {
-            $imports[] = 'App\Modules\Core\Approvals\RequestTypes\Services\RequestTypesCatalogue';
-            $imports[] = 'App\Modules\Kernel\Tenancy\Organizations\CurrentOrganization';
+            $imports[] = 'App\Modules\Core\Approvals\RequestTypes\Services\RequestTypesCatalog';
+            $imports[] = 'App\Modules\Kernel\Organizations\Organizations\CurrentOrganization';
             $list = implode(', ', array_map(fn ($key) => "'".Str::kebab($key)."'", array_keys($gated)));
             $methods .= "\n".self::I4."public function test_an_approval_action_waits_for_approval_while_its_workflow_applies(): void\n".self::I4."{\n"
                 .self::I8."\$org = \$this->makeOrganization('Kilima Retail');\n"
                 .self::I8."\$uuid = \$this->record(\$org, \$this->as(\$this->makeMember(\$org, 'owner'), \$org));\n"
-                .self::I8."CurrentOrganization::instance()->run(\$org, fn () => RequestTypesCatalogue::ensure()); // P107: a workflow per approval action\n"
+                .self::I8."CurrentOrganization::instance()->run(\$org, fn () => RequestTypesCatalog::ensure()); // a workflow per approval action\n"
                 .self::I8."\$admin = \$this->as(\$this->makeMember(\$org, 'admin'), \$org);\n"
                 .self::I8."foreach ([{$list}] as \$action) {\n"
                 .self::I12."\$this->postJson(\"/api/{$route}/{\$uuid}/{\$action}\", [], \$admin)->assertStatus(409)->assertJsonPath('data.approval', true);\n"
@@ -617,7 +617,7 @@ final class ApiRenderer
         $uses = implode('', array_map(fn ($i) => "use {$i};\n", array_unique($imports)));
 
         return ["Tests/{$k}ActionsContractTest.php" => "<?php\n\nnamespace {$this->ns()}\\Tests;\n\n{$uses}\n"
-            ."/** P84: the {$record} actions' contract (permission, reach, fields, approval".($reverses !== [] ? ', nothing to undo' : '')."). Generated: rewritten every run. */\n"
+            ."/** the {$record} actions' contract (permission, reach, fields, approval".($reverses !== [] ? ', nothing to undo' : '')."). Generated: rewritten every run. */\n"
             ."class {$k}ActionsContractTest extends TestCase\n{\n".self::I4."use WorksInOrganizations;\n\n"
             .self::I4."private function as(\$user, \$org): array\n".self::I4."{\n".self::I8."\$this->app['auth']->forgetGuards();\n".self::I8."\$this->app->forgetScopedInstances();\n\n".self::I8."return \$this->asMember(\$user, \$org);\n".self::I4."}\n\n"
             .self::I4."private function fields(\$org): array\n".self::I4."{\n".self::I8."return [\n{$fields}".self::I8."];\n".self::I4."}\n\n"
@@ -657,7 +657,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/** P115: the {$records}' lines, after the {$records} table. Generated: rewritten every run. */
+/** the {$records}' lines, after the {$records} table. Generated: rewritten every run. */
 return new class extends Migration
 {
     public function up(): void
@@ -682,7 +682,7 @@ return new class extends Migration
 
 PHP,
             "{$k}LineModel.php" => "<?php\n\nnamespace {$this->ns()};\n\nuse {$itemClass};\nuse Illuminate\\Database\\Eloquent\\Model;\nuse Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;\nuse Illuminate\\Database\\Eloquent\\SoftDeletes;\nuse Illuminate\\Support\\Str;\n\n"
-                ."/** P115: one line of a {$record}. It has no routes of its own: it is read with its {$record} and saved with it ({$k}Model::LINES). Generated: rewritten every run. */\n"
+                ."/** one line of a {$record}. It has no routes of its own: it is read with its {$record} and saved with it ({$k}Model::LINES). Generated: rewritten every run. */\n"
                 ."class {$k}LineModel extends Model\n{\n".self::I4."use SoftDeletes;\n\n".self::I4."protected \$table = '{$table}';\n\n"
                 .self::I4."/** Only the columns {$k}Model::LINES names reach it (BaseService::saveLines). */\n".self::I4."protected \$guarded = [];\n\n"
                 .self::I4."protected \$casts = {$casts};\n\n"
@@ -707,7 +707,7 @@ use Illuminate\\Database\\Migrations\\Migration;
 use Illuminate\\Database\\Schema\\Blueprint;
 use Illuminate\\Support\\Facades\\Schema;
 
-/** P47: the {$w} workflow's statuses, one copy per organisation (the defaults are in module.json). */
+/** the {$w} workflow's statuses, one copy per organization (the defaults are in module.json). */
 return new class extends Migration
 {
     public function up(): void

@@ -71,7 +71,13 @@ class BootboxPhoneTest extends TestCase
     {
         $r = (new PhoneRenderer(CoreTest::tasks(['phone' => true]), new ArrayModuleResolver))->render();
         $sheet = $r['slots']['screens/TasksSheet.vue'];
-        $this->assertStringContainsString("<div v-if=\"DATA_MODE !== 'phone'\">", $sheet['fields']); // no server, no locations
+        $this->assertStringContainsString("<FormField v-if=\"DATA_MODE !== 'phone'\" name=\"location_id\" :label=\"t('tasks.location')\" :context=\"context\">", $sheet['fields']); // no server, no locations
+        // contract 16: a new record opened with settings takes them; the form is declared in module.ts
+        $this->assertStringStartsWith('  if (!props.row) applyContext(props.context, { ', $sheet['context']);
+        $this->assertStringContainsString('location_id', $sheet['context']);
+        $this->assertStringContainsString("forms: { create: { component: () => import('./screens/TasksSheet.vue'), title: 'tasks.new', fixable: {} } },", $r['slots']['module.ts']['forms']);
+        $fixed = (new PhoneRenderer(CoreTest::tasks(['phone' => true, 'form_context' => ['location_id']]), new ArrayModuleResolver))->render();
+        $this->assertStringContainsString("fixable: { location_id: 'Locations' } } },", $fixed['slots']['module.ts']['forms']);
         $this->assertStringContainsString("(DATA_MODE === 'phone' || location_id.value !== null)", $sheet['valid']);
         // P133 (amended): one status, so none to choose: not in the form (as on the web), and no lookup for it
         $this->assertStringNotContainsString('task_status_id', $sheet['fields']);
@@ -133,7 +139,7 @@ class BootboxPhoneTest extends TestCase
         $this->assertSame("  tabOn: {\n    Projects: { key: 'tasks', via: 'project_id', tab: 'Tasks', tab_sw: 'Kazi', labelColumn: 'title', path: '/tasks', sheet: () => import('./screens/TasksSheet.vue') },\n  },\n", $child['slots']['module.ts']['tab-on']);
         $sheet = $child['slots']['screens/TasksSheet.vue'];
         $this->assertStringContainsString('const project_id = ref<number | string | null>(null)', $sheet['state']);
-        $this->assertStringContainsString('<div v-if="!parent">', $sheet['fields']);
+        $this->assertStringContainsString('<FormField v-if="!parent" name="project_id" :label="t(\'tasks.project\')" :context="context">', $sheet['fields']);
         $this->assertStringContainsString('(!!props.parent || project_id.value !== null)', $sheet['valid']);
         $this->assertStringContainsString('  project_id: number | string', $child['slots']['screens/types.ts']['row']);
         $this->assertStringContainsString("'project_id' => [\$op === 'create' ? 'required' : 'sometimes'],", $child['rules']);

@@ -144,7 +144,7 @@ class BootboxWebTest extends TestCase
     {
         $spec = CoreTest::tasks(['actions' => ['plan' => ['label' => 'Plan', 'fields' => ['due_date']]], 'workflow' => ['key' => 'task', 'statuses' => [['code' => 'open', 'label' => 'Open'], ['code' => 'done', 'label' => 'Done']]]]);
         $dialog = (new WebRenderer($spec, new ArrayModuleResolver))->render()['once']['pages/TasksPlanDialog.vue'];
-        $this->assertStringContainsString("<span class=\"text-sm font-medium\">{{ t('tasks.form.due') }}</span>", $dialog);
+        $this->assertStringContainsString('<Field :label="t(\'tasks.form.due\')" :error="errors.due_date">', $dialog); // contract 15: the kit's Field draws the label
         $this->assertStringContainsString('<DatePicker v-model="form.due_date" :label="t(\'tasks.form.due\')" />', $dialog);
     }
 
@@ -277,7 +277,7 @@ class BootboxWebTest extends TestCase
     {
         $spec = CoreTest::tasks(['workflow' => null, 'scope' => 'organisation', 'phone' => true, 'columns' => [['name' => 'name', 'type' => 'string'], ['name' => 'photo', 'type' => 'media', 'nullable' => true]]]);
         $api = (new \Blutrixx\GeneratorEngine\Targets\Bootbox\ApiRenderer($spec, new ArrayModuleResolver))->render()['slots'];
-        $this->assertStringContainsString("\$table->unsignedBigInteger('photo_media_id')->nullable()->index(); // P131", $api['MIGRATION']['columns']);
+        $this->assertStringContainsString("\$table->unsignedBigInteger('photo_media_id')->nullable()->index(); // media.id", $api['MIGRATION']['columns']);
         $this->assertStringContainsString("public const MEDIA = ['photo' => 'image'];", $api['TasksModel.php']['constants']);
         $this->assertStringContainsString("'photo' => ['nullable', 'string', 'exists_in_org:media,uuid'],", $api['Services/TasksCreateService.php']['rules']);
         $this->assertStringNotContainsString('photo', $api['Tests/TasksTest.php']['fields'] ?? '');

@@ -2,6 +2,7 @@
 
 namespace Blutrixx\GeneratorEngine\Targets\Bootbox;
 
+use Blutrixx\GeneratorEngine\Core\ColumnTypes;
 use Blutrixx\GeneratorEngine\Core\ModuleResolver;
 use Blutrixx\GeneratorEngine\Core\ModuleSpec;
 use Illuminate\Support\Str;
@@ -81,7 +82,44 @@ final class ManifestMerger
             $manifest['tab_on'] = array_map(fn (array $t) => ['key' => $t['key'], 'via' => $t['via'], 'tab' => $t['tab']], $spec->tabOn());
         }
         if (($wf = $spec->workflow()) !== null) {
-            $manifest['workflows'] = [$wf['key'] => ['table' => "{$wf['key']}_statuses", 'statuses' => $wf['statuses']]];
+            // contract 15: name / name_sw / names are what Settings › Statuses calls the workflow (without one it shows the key in words)
+            $manifest['workflows'] = [$wf['key'] => array_intersect_key($wf, array_flip(['name', 'name_sw', 'names'])) + ['table' => "{$wf['key']}_statuses", 'statuses' => $wf['statuses']]];
+        }
+        // contract 15 (P100): the fields a form opened with settings may lock or hide, each with the module whose record it names
+        if (($fc = $spec->formContext()) !== []) {
+            $manifest['form_context'] = array_combine($fc, array_map(fn (string $n) => $references[$n]['module'], $fc));
+        } else {
+            unset($manifest['form_context']);
+        }
+        // contract 15 (P152): the fields a file of records may fill; a row goes through the module's own create and edit
+        if (($imp = $spec->import()) !== null) {
+            $ns = Str::camel(str_replace('-', '_', $spec->route()));
+            $fields = [];
+            foreach ($imp['fields'] as $n) {
+                $c = $spec->column($n) ?? ['name' => $n, 'type' => 'foreignId']; // location_id is the skeleton's
+                $kind = ColumnTypes::kind($c);
+                $short = $kind === 'workflow' ? 'status' : ($n === $spec->labelColumn() ? $n : Str::camel(preg_replace('/_(id|date|at)$/', '', $n)));
+                $field = ['key' => $n, 'label' => "{$ns}.columns.{$short}"];
+                // required as the create form requires it: a status starts on the first one, a default fills itself
+                if ($kind !== 'workflow' && ($n === 'location_id' || (empty($c['nullable']) && ColumnTypes::defaultValue($c) === null && $kind !== 'boolean'))) {
+                    $field['required'] = true;
+                }
+                if ($kind === 'workflow') {
+                    $field['choices'] = 'workflow';
+                } elseif ($kind === 'enum') {
+                    $field['choices'] = array_values($c['values'] ?? []);
+                } elseif (isset($references[$n])) {
+                    // a cell names the record by its label; people are also found by email, places by code
+                    $by = ['Users' => ['email', 'name'], 'Locations' => ['name', 'code']][$references[$n]['module']] ?? null;
+                    if ($by !== null) {
+                        $field['by'] = $by;
+                    }
+                }
+                $fields[] = $field;
+            }
+            $manifest['import'] = ['fields' => $fields] + ($imp['match'] !== [] ? ['match' => $imp['match']] : []);
+        } else {
+            unset($manifest['import']);
         }
         // P133: the module's own menu entry is the spec's (icon, sidebar section, place); a tab-only module has none
         $menu = $spec->menu();

@@ -106,7 +106,7 @@ class LegacyAndOrderTest extends TestCase
             public function icon(string $m): ?string { return null; }
         };
         $r = new \Blutrixx\GeneratorEngine\Core\SpecAwareResolver($spec, $app);
-        $this->assertSame(['item_categories', 'App\\Modules\\Custom\\Demo\\ItemCategories\\ItemCategoriesModel', 'name', true, 'organisation'],
+        $this->assertSame(['item_categories', 'App\\Modules\\Custom\\Demo\\ItemCategories\\ItemCategoriesModel', 'name', true, 'organization'],
             [$r->table('ItemCategories'), $r->modelClass('ItemCategories'), $r->labelColumn('ItemCategories'), $r->exists('ItemCategories'), $r->scope('ItemCategories')]);
         $this->assertFalse($r->exists('Units')); // anything else is the app's to answer
         $rules = (new \Blutrixx\GeneratorEngine\Targets\Bootbox\ApiRenderer($spec, $r))->render()['slots']['Services/ItemCategoriesCreateService.php']['rules'];

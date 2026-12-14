@@ -22,7 +22,7 @@ final class BootboxGenerator
      * 7 (1.50.0): media columns (P131: the platform's HasMediaColumns, the web's MediaValue, the phone's MediaField) and
      * unique sets (the platform's UniqueTogether), which a Bootbox before them does not have.
      */
-    public const SUPPORTED_CONTRACTS = [14]; // 12: the list's "+N more" fold (yes/no and "meta": false columns), labelled action dates; 13: labelled numbers and dates on the meta line (metaLabel), datetimes with their time (when); 14: the phone record page's Card and Row imports are the generator's (its imports slot), so one left unused never fails the typecheck
+    public const SUPPORTED_CONTRACTS = [16]; // 12: the list's "+N more" fold (yes/no and "meta": false columns), labelled action dates; 13: labelled numbers and dates on the meta line (metaLabel), datetimes with their time (when); 14: the phone record page's Card and Row imports are the generator's (its imports slot), so one left unused never fails the typecheck
 
     /**
      * @param  string  $appRoot  the API app (Laravel base_path)
@@ -160,7 +160,7 @@ final class BootboxGenerator
             $this->say('no web app in this product: its web screens are left out');
         }
         if ($spec->phone()) {
-            if (is_dir(self::productRoot($this->appRoot).'/mobile')) {
+            if (is_dir(self::productRoot($this->appRoot).'/phone')) {
                 $written = [...$written, ...array_map(fn ($f) => "phone: {$f}", $this->generatePhone($spec, $modules))];
             } else {
                 $this->say('no phone app in this product: its phone screens are left out');
@@ -179,6 +179,9 @@ final class BootboxGenerator
         $dir = "{$web}/src/modules/{$kebab}";
         if (! is_dir($dir)) {
             $args = ['scripts/make-module.mjs', $kebab, '--key', $spec->key(), '--label', $spec->recordLabel(), '--labels', $spec->recordLabels(), '--label-column', $spec->labelColumn(), '--scope', $spec->scope(), '--generated'];
+            if ($spec->import() !== null) {
+                $args[] = '--import'; // contract 16: the list's ListShare offers the import
+            }
             if (($this->node)($args, $web) !== 0) {
                 throw new RuntimeException("make-module.mjs could not write the web skeleton for {$kebab}");
             }
@@ -249,9 +252,9 @@ final class BootboxGenerator
     /** The phone side (D7, P123): the phone scaffolder's skeleton once, then its slots, its store's rules and its labels. */
     private function generatePhone(ModuleSpec $spec, \Blutrixx\GeneratorEngine\Core\ModuleResolver $modules): array
     {
-        $mobile = self::productRoot($this->appRoot).'/mobile';
-        $spa = "{$mobile}/resources/spa";
-        if (! is_file("{$spa}/scripts/make-module.mjs")) {
+        $mobile = self::productRoot($this->appRoot).'/phone';
+        $spa = "{$mobile}/ui";
+        if (! is_file("{$mobile}/scripts/make-module.mjs")) {
             throw new RuntimeException("generator.json asks for phone screens, but there is no phone app at {$spa}");
         }
         $render = new PhoneRenderer($spec, $modules);
@@ -259,11 +262,11 @@ final class BootboxGenerator
         $dir = "{$spa}/src/modules/{$kebab}";
         if (! is_dir($dir)) {
             $args = ['scripts/make-module.mjs', $kebab, '--key', $spec->key(), '--label', $spec->recordLabel(), '--labels', $spec->recordLabels(), '--label-column', $spec->labelColumn(), '--scope', $spec->scope(), '--generated'];
-            if (($this->node)($args, $spa) !== 0) {
+            if (($this->node)($args, $mobile) !== 0) {
                 throw new RuntimeException("the phone's make-module.mjs could not write the skeleton for {$kebab}");
             }
             $this->say("phone skeleton: make-module.mjs {$kebab} --generated");
-        } elseif (($this->node)(['scripts/make-module.mjs', $kebab, '--key', $spec->key(), '--label', $spec->recordLabel(), '--labels', $spec->recordLabels(), '--label-column', $spec->labelColumn(), '--scope', $spec->scope(), '--generated', '--catch-up'], $spa) !== 0) {
+        } elseif (($this->node)(['scripts/make-module.mjs', $kebab, '--key', $spec->key(), '--label', $spec->recordLabel(), '--labels', $spec->recordLabels(), '--label-column', $spec->labelColumn(), '--scope', $spec->scope(), '--generated', '--catch-up'], $mobile) !== 0) {
             // a phone module made before this contract gets its record page and actions slot (P129), nothing else
             throw new RuntimeException("the phone's make-module.mjs --catch-up could not bring {$kebab} up to this contract");
         }

@@ -62,7 +62,7 @@ final class LegacyModuleConfig
             $notes[] = 'its tabs ('.implode(', ', array_column($tabs, 'child')).') are declared by those modules (tab_on): convert the set together with --dir';
         }
 
-        $scope = 'organisation';
+        $scope = 'organization';
         $columns = [];
         foreach ($legacy['columns'] ?? [] as $c) {
             $col = array_intersect_key($c, array_flip(self::COLUMN_KEYS));
