@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## v3.29.0 — 2026-12-15
 
-Follows Bootbox to generator contracts **15** and **16** (Bootbox 28869ca2). Writes for contract 16 only.
+Follows Bootbox to generator contracts **15** and **16**. Writes for contract 16 only: a product needs Bootbox 28869ca2 or
+later (kit.json `generator_contract: 16`). Checked against Bootbox 14d5a178: the generated example modules equal the
+hand-written ones on every part.
 
 ### Changed
 
