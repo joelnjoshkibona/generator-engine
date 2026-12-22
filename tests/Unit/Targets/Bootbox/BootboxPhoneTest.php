@@ -108,7 +108,7 @@ class BootboxPhoneTest extends TestCase
 
         $none = (new PhoneRenderer(CoreTest::tasks(['phone' => true, 'workflow' => null, 'columns' => [['name' => 'name', 'type' => 'string']]]), new ArrayModuleResolver))->render();
         $this->assertSame("  actions: {},\n", $none['slots']['module.ts']['actions']);
-        $this->assertSame("const workflow = {}\nconst locked = false\n", $none['slots']['screens/TasksDetailPage.vue']['setup']); // no workflow: never locked
+        $this->assertSame("const workflow = {}\nconst locked = false\nconst top = undefined\n", $none['slots']['screens/TasksDetailPage.vue']['setup']); // no workflow: never locked
     }
 
     public function test_the_record_page_imports_card_and_row_only_when_it_draws_them(): void // contract 14

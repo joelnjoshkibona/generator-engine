@@ -1,5 +1,25 @@
 # Changelog
 
+## v3.30.0 — 2026-12-22
+
+Follows Bootbox to generator contract **17**: any action, and creating, changing or deleting a record, can wait for
+approval. Writes for contract 17 only: a product needs Bootbox 4f26c0e6 or later (kit.json `generator_contract: 17`).
+Checked against Bootbox 1a69d3bd: the generated example modules equal the hand-written ones on every part.
+
+### Changed
+
+- **`approval` on an action.** `"on"` (or `true`) starts a new organization with it on; left out, the Owner can switch
+  it on; `false` with an `approval_why` never waits. `false` without a reason used to mean "never waits" and is now read
+  as left out.
+- **The phone's record page** always declares its `top`: a document with a total shows it there, large.
+
+### Added
+
+- **Spec keys `create`, `edit` and `delete`**: `approval`, `approval_why`, `label` and `effect` for creating, changing
+  and deleting a record. Rule out `create` and `edit` when the form takes a password, a key or a file in the request itself.
+- **`fields` in module.json**: the form's label for each field it sends, so a request for approval reads as the form
+  does. Run `node web/scripts/export-strings.mjs` after generating.
+
 ## v3.29.0 — 2026-12-15
 
 Follows Bootbox to generator contracts **15** and **16**. Writes for contract 16 only: a product needs Bootbox 28869ca2 or

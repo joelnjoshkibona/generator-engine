@@ -243,6 +243,13 @@ final class PhoneRenderer
                 $header = self::I6."<span v-if=\"rec?.{$key}\" class=\"inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground\" data-testid=\"record-status\"><span class=\"h-1.5 w-1.5 rounded-full bg-muted-foreground\"></span>{{ rec.{$key}.".$this->modules->labelColumn('Statuses')." }}</span>\n";
             }
         }
+        // contract 17: the page's top; a document with a total shows it there, large
+        if ($this->spec->priced()) {
+            $imports['@/components/app/documents/lines'] = ['documentTop'];
+            $setup .= "// its total, large, at the top\nconst top = computed(() => documentTop(t, rec.value".($this->spec->lines()['prices_include_vat'] ? ', true' : '')."))\n";
+        } else {
+            $setup .= "const top = undefined\n";
+        }
         // P133: the record's sections as titled cards; an empty optional field is left out, and so is a card with nothing.
         // P133 (amended 2026-11-23): a few fields in several sections merge into one Details card (Sections::compact)
         $picture = null;

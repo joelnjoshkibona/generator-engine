@@ -20,6 +20,11 @@ final class ManifestMerger
             $manifest['description'] = $spec->description();
         }
         $manifest['label'] = $spec->labelColumn();
+        // contract 17: the form's word for each field it sends, so a request for approval reads as the form does
+        $manifest['fields'] = Sections::formLabels($spec);
+        foreach ($spec->recordApprovals() as $key => $approval) {
+            $manifest[$key] = $approval; // one the spec leaves out may be the developer's own: kept
+        }
         $references = [];
         foreach ($spec->foreignKeys() as $c) {
             $references[$c['name']] = ['module' => $c['relatedModule'], 'label' => $modules->labelColumn($c['relatedModule'])];
@@ -66,10 +71,10 @@ final class ManifestMerger
             // P84: each action's route, permission, place, bulk and approval come from its entry; P127: apikey opens its route to keys
             $manifest['actions'] = array_map(fn (array $a) => array_filter([
                 'label' => $a['label'], 'icon' => $a['icon'], 'button' => $a['button'], 'danger' => $a['danger'], 'confirm' => $a['confirm'],
-                'fields' => $a['fields'] !== [], 'bulk' => $a['bulk'], 'approval' => $a['approval'], 'apikey' => $a['apikey'], 'effect' => $a['effect'],
+                'fields' => $a['fields'] !== [], 'bulk' => $a['bulk'], 'approval' => $a['approval'], 'approval_why' => $a['approval_why'], 'apikey' => $a['apikey'], 'effect' => $a['effect'],
                 'from' => $a['from'], // P84 (2026-11-22): refused outside these statuses
                 'reverses' => $a['reverses'], // P134: it undoes that action's last run
-            ], fn ($v) => $v !== null && $v !== false), $spec->actions());
+            ], fn ($v) => $v !== null && $v !== false) + ($a['approval_why'] !== null ? ['approval' => false] : []), $spec->actions());
         }
         // P128: the calendar key is the generator's: written from the spec, removed when the spec has none
         if (($cal = $spec->calendar()) !== null) {

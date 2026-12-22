@@ -37,7 +37,7 @@ turns a legacy module config into a `generator.json` (scope from a `location_id`
 column as the label, actions in the new shape; `features` and the legacy-only keys dropped) or lists every reason it
 cannot, at once.
 
-The commands exist only in an app whose `kit.json` names a `generator_contract` the engine supports (today `7`). A
+The commands exist only in an app whose `kit.json` names a `generator_contract` the engine supports (today `17`). A
 different contract stops the run and says which side is behind.
 
 ## generator.json
@@ -58,6 +58,7 @@ Today's module config (`module_name`, `module_group_name`, `table_name`, `column
 | `number` | `{ column, prefix, label, label_sw }`: the document's number, made on create (`QT-2026-0001`) |
 | `calendar` | `{ start, end? }`: date or datetime columns that put the records on the organisation's calendar (P128); written into `module.json` |
 | `actions` | `{ "close": { label, label_sw, icon, button, danger, confirm, bulk, approval, apikey, effect, status, from, fields } }`: record actions (P84); `apikey` opens the action's route to API keys (P127); `from` the workflow statuses it applies from |
+| `create`, `edit`, `delete` | `{ approval, approval_why, label, effect }`: how creating, changing or deleting a record waits for approval (contract 17) |
 | `unique` | `[["item_id", "price_list_id", "order_type"]]`: sets of columns no two records share (a unique index and the platform's `UniqueTogether` rule); one column: `"unique": true` on it |
 
 A document's lines live in its own module: a `{table}_lines` table and a `{Module}LineModel` (both rewritten every
@@ -70,8 +71,10 @@ refused for now.
 An action's `button` is `header` or `more` (the default; the legacy `placement: main` reads as `header`, `destructive`
 as `danger`). `status` moves the record to that workflow code; `fields` lists the module's own columns it asks for in
 its dialog (required there). `from` lists the workflow statuses the action applies from (`["draft"]`): outside them the
-platform refuses it with the reason and the record's page does not offer it (contract 8); without it, every status. `bulk` puts it on the list's batch bar (no fields); `approval` gates it by the
-organisation's approval workflow (P107), whose `effect` text the approver reads. Wizards, page actions, splash data,
+platform refuses it with the reason and the record's page does not offer it (contract 8); without it, every status. `bulk` puts it on the list's batch bar (no fields); every action, and
+creating, changing and deleting a record, can wait for approval once the Owner switches it on; `approval: "on"` starts a new
+organization with it on, and `false` with an `approval_why` rules it out (contract 17; `false` alone is read as left out). Rule out
+`create` and `edit` when the form takes a password, a key or a file in the request itself. The approver reads `effect`. Wizards, page actions, splash data,
 `operations` and other URL parameters are refused.
 
 A column may add `label` (list and filters), `form_label` (the form and the sort), `label_sw`, `values` and

@@ -123,15 +123,15 @@ class BootboxTargetTest extends TestCase
         $dir = sys_get_temp_dir().'/gen-contract-'.uniqid();
         mkdir($dir);
         try {
-            file_put_contents("{$dir}/kit.json", '{"generator_contract": 16}');
-            $this->assertSame(16, BootboxGenerator::contract("{$dir}/kit.json"));
-            foreach (['{"generator_contract": 15}', '{"generator_contract": 17}', '{}'] as $kit) {
+            file_put_contents("{$dir}/kit.json", '{"generator_contract": 17}');
+            $this->assertSame(17, BootboxGenerator::contract("{$dir}/kit.json"));
+            foreach (['{"generator_contract": 16}', '{"generator_contract": 18}', '{}'] as $kit) {
                 file_put_contents("{$dir}/kit.json", $kit);
                 try {
                     BootboxGenerator::contract("{$dir}/kit.json");
                     $this->fail("accepted {$kit}");
                 } catch (RuntimeException $e) {
-                    $this->assertStringContainsString('this generator writes for 16', $e->getMessage());
+                    $this->assertStringContainsString('this generator writes for 17', $e->getMessage());
                 }
             }
         } finally {
@@ -229,6 +229,39 @@ class BootboxTargetTest extends TestCase
             $this->fail('from needs a workflow');
         } catch (\InvalidArgumentException $e) {
             $this->assertStringContainsString('from names statuses, but the module has no workflow', $e->getMessage());
+        }
+    }
+
+    public function test_what_waits_for_approval_and_the_forms_words_reach_the_manifest(): void
+    {
+        $merge = fn (array $over) => \Blutrixx\GeneratorEngine\Targets\Bootbox\ManifestMerger::merge(['key' => 'Tasks', 'menu' => []], CoreTest::tasks($over), new ArrayModuleResolver);
+        $m = $merge([
+            'create' => ['approval' => false, 'approval_why' => 'The form takes a password.'],
+            'edit' => ['approval' => false], // no reason: the Owner may still switch it on
+            'delete' => ['approval' => true, 'effect' => 'The task is gone.'],
+            'actions' => [
+                'finish' => ['label' => 'Finish', 'approval' => false, 'approval_why' => 'It only prints.'],
+                'close' => ['label' => 'Close', 'approval' => 'on'],
+                'hold' => ['label' => 'Hold', 'approval' => false],
+            ],
+        ]);
+        $this->assertSame(['approval' => false, 'approval_why' => 'The form takes a password.'], $m['create']);
+        $this->assertArrayNotHasKey('edit', $m);
+        $this->assertSame(['approval' => 'on', 'effect' => 'The task is gone.'], $m['delete']);
+        $this->assertSame(['label' => 'Finish', 'button' => 'more', 'approval_why' => 'It only prints.', 'approval' => false], $m['actions']['finish']);
+        $this->assertTrue($m['actions']['close']['approval']);
+        $this->assertArrayNotHasKey('approval', $m['actions']['hold']);
+        $this->assertSame('tasks.form.due', $m['fields']['due_date']);
+        $this->assertSame('tasks.form.assignee', $m['fields']['assignee_id']);
+        $this->assertSame('tasks.form.location', $m['fields']['location_id']);
+
+        foreach ([['create' => ['approval' => 'sometimes']], ['delete' => ['approval' => 'on', 'approval_why' => 'x']], ['edit' => ['steps' => 2]]] as $bad) {
+            try {
+                $merge($bad);
+                $this->fail('refused: '.json_encode($bad));
+            } catch (\InvalidArgumentException $e) {
+                $this->assertStringContainsString('approval', $e->getMessage());
+            }
         }
     }
 
@@ -337,7 +370,7 @@ class BootboxTargetTest extends TestCase
         $root = sys_get_temp_dir().'/gen-sync-'.uniqid();
         $dir = "{$root}/api/app/Modules/Custom/Work/Tasks";
         mkdir($dir, 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 16}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 17}');
         $spec = "{$root}/tasks.json";
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('the skeleton exists'), fn () => null);
         try {
@@ -387,7 +420,7 @@ class BootboxTargetTest extends TestCase
         mkdir($app, 0755, true);
         mkdir("{$outer}/web/scripts", 0755, true); // not the product's: never used
         mkdir("{$outer}/phone", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 16}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 17}');
         $said = [];
         $generator = new BootboxGenerator($app, new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null,
             function (string $line) use (&$said) {
@@ -408,7 +441,7 @@ class BootboxTargetTest extends TestCase
         $root = sys_get_temp_dir().'/gen-phone-'.uniqid();
         mkdir("{$root}/api", 0755, true);
         mkdir("{$root}/phone/ui", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 16}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 17}');
         $ran = [];
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null, null,
             function (array $args, string $cwd) use (&$ran) {

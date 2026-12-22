@@ -4,6 +4,7 @@ namespace Blutrixx\GeneratorEngine\Targets\Bootbox;
 
 use Blutrixx\GeneratorEngine\Core\ColumnTypes;
 use Blutrixx\GeneratorEngine\Core\ModuleSpec;
+use Illuminate\Support\Str;
 
 /**
  * P133: a module's fields in sections of related data — the spec's own first, then Details, Amounts, Links, Dates,
@@ -73,6 +74,32 @@ final class Sections
         }
 
         return null;
+    }
+
+    /**
+     * Contract 17: the name each of the form's fields is sent under, and the key of the web form's label for it
+     * (WebRenderer writes both). A document's lines and total are the platform's to show.
+     *
+     * @return array<string, string>
+     */
+    public static function formLabels(ModuleSpec $spec): array
+    {
+        $ns = Str::camel(str_replace('-', '_', $spec->route()));
+        $statusInForm = self::formStatuses($spec)['inForm'];
+        $out = [];
+        foreach ($spec->columns() as $c) {
+            $kind = ColumnTypes::kind($c);
+            if ($kind === 'json' || $spec->fill($c) !== null || ($kind === 'workflow' && ! $statusInForm)) {
+                continue; // not a field of the form
+            }
+            $short = $kind === 'workflow' ? 'status' : ($c['name'] === $spec->labelColumn() ? $c['name'] : Str::camel(preg_replace('/_(id|date|at)$/', '', $c['name'])));
+            $out[$c['name']] = "{$ns}.form.{$short}";
+        }
+        if ($spec->scope() === 'location') {
+            $out['location_id'] = "{$ns}.form.location";
+        }
+
+        return $out;
     }
 
     /**

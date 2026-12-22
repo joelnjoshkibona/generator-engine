@@ -12,6 +12,9 @@ use Illuminate\Support\Str;
  */
 final class ModuleSpec
 {
+    /** Contract 17: the parts of a record's life that can wait for approval, beside its actions. */
+    private const RECORD_APPROVALS = ['create', 'edit', 'delete'];
+
     public const SYSTEM_COLUMNS = ['id', 'uuid', 'organization_id', 'location_id', 'version', 'created_by_id', 'updated_by_id', 'created_at', 'updated_at', 'deleted_at'];
 
     private function __construct(private readonly array $spec) {}
@@ -137,6 +140,14 @@ final class ModuleSpec
         foreach ($spec['actions'] ?? [] as $key => $action) {
             self::checkAction((string) $key, (array) $action, $spec);
         }
+        foreach (self::RECORD_APPROVALS as $key) {
+            if (isset($spec[$key])) {
+                if (! is_array($spec[$key]) || array_diff(array_keys($spec[$key]), ['approval', 'approval_why', 'label', 'effect']) !== []) {
+                    throw new InvalidArgumentException("generator.json: {$key} is { \"approval\": \"on\" or false, \"approval_why\", \"label\", \"effect\" }: how it waits for approval");
+                }
+                self::checkApproval("generator.json: {$key}", $spec[$key]);
+            }
+        }
         foreach ($spec['columns'] as $i => $column) {
             if (empty($column['name'])) {
                 throw new InvalidArgumentException("generator.json: columns[{$i}] has no name");
@@ -172,6 +183,17 @@ final class ModuleSpec
         return new self($spec);
     }
 
+    /** Contract 17: approval is "on" (or true), or false; a reason (approval_why) goes with false only. */
+    private static function checkApproval(string $where, array $a): void
+    {
+        if (! in_array($a['approval'] ?? null, [null, true, false, 'on'], true)) {
+            throw new InvalidArgumentException("{$where}.approval is \"on\" (a new organization starts with it on) or false (it never waits); leave it out for the Owner to switch on");
+        }
+        if (isset($a['approval_why']) && (! is_string($a['approval_why']) || trim($a['approval_why']) === '' || ($a['approval'] ?? null) !== false)) {
+            throw new InvalidArgumentException("{$where}.approval_why says why it never waits: it goes with \"approval\": false");
+        }
+    }
+
     /** P84: what an action entry may say, and what it may not (yet). */
     private static function checkAction(string $key, array $a, array $spec): void
     {
@@ -193,6 +215,7 @@ final class ModuleSpec
         if (empty($a['label'])) {
             throw new InvalidArgumentException("{$where} needs a label");
         }
+        self::checkApproval($where, $a);
         if (! in_array($a['button'] ?? 'more', ['header', 'more'], true)) {
             throw new InvalidArgumentException("{$where}.button is header or more");
         }
@@ -626,7 +649,7 @@ final class ModuleSpec
      * key => [label, label_sw, icon, button (header|more), danger, confirm, bulk, approval, effect, status (a workflow
      * code it moves to), fields (the module's column names it asks for), apikey (its route is open to API keys, P127)].
      *
-     * @return array<string, array{label: string, label_sw: ?string, icon: ?string, button: string, danger: bool, confirm: bool, bulk: bool, approval: bool, apikey: bool, effect: ?string, status: ?string, fields: list<string>}>
+     * @return array<string, array{label: string, label_sw: ?string, icon: ?string, button: string, danger: bool, confirm: bool, bulk: bool, approval: bool, approval_why: ?string, apikey: bool, effect: ?string, status: ?string, fields: list<string>}>
      */
     public function actions(): array
     {
@@ -641,6 +664,7 @@ final class ModuleSpec
                 'confirm' => (bool) ($a['confirm'] ?? false),
                 'bulk' => (bool) ($a['bulk'] ?? false),
                 'approval' => (bool) ($a['approval'] ?? false),
+                'approval_why' => $a['approval_why'] ?? null, // contract 17: why it never waits for approval
                 'apikey' => (bool) ($a['apikey'] ?? false),
                 'effect' => $a['effect'] ?? null,
                 'effect_sw' => $a['effect_sw'] ?? null,
@@ -651,6 +675,30 @@ final class ModuleSpec
                 'reverses' => $a['reverses'] ?? null,
                 'fields' => array_values((array) ($a['fields'] ?? [])),
             ] + $this->doneOf($a);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Contract 17: how creating, changing or deleting a record waits for approval, for those the spec speaks of.
+     * An `approval` of false without a reason is left out: the Owner may still switch it on.
+     *
+     * @return array<string, array{approval?: string|false, approval_why?: string, label?: string, effect?: string}>
+     */
+    public function recordApprovals(): array
+    {
+        $out = [];
+        foreach (self::RECORD_APPROVALS as $key) {
+            $a = array_filter($this->spec[$key] ?? [], fn ($v) => $v !== null);
+            if (($a['approval'] ?? null) === true) {
+                $a['approval'] = 'on';
+            } elseif (($a['approval'] ?? null) === false && ! isset($a['approval_why'])) {
+                unset($a['approval']);
+            }
+            if ($a !== []) {
+                $out[$key] = $a;
+            }
         }
 
         return $out;
