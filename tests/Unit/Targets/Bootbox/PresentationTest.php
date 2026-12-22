@@ -127,6 +127,19 @@ class PresentationTest extends TestCase
         $this->assertStringContainsString('recorded_by_id', implode("\n", $w));
     }
 
+    public function test_it_says_when_an_approval_ruled_out_without_a_reason_can_still_be_switched_on(): void
+    {
+        $w = implode("\n", ModuleSpec::fromArray(['module_name' => 'Payments', 'icon' => 'Tag',
+            'columns' => [['name' => 'name', 'type' => 'string']],
+            'create' => ['approval' => false],
+            'edit' => ['approval' => false, 'approval_why' => 'The form takes a password.'],
+            'actions' => ['finish' => ['label' => 'Finish', 'approval' => false], 'print' => ['label' => 'Print']],
+        ])->warnings());
+        $this->assertStringContainsString('create: "approval": false', $w);
+        $this->assertStringContainsString('actions.finish: "approval": false', $w);
+        $this->assertSame(2, substr_count($w, 'approval_why" is read'));
+    }
+
     public function test_the_review_s_findings_a_status_link_is_the_header_pill_no_empty_json_no_repeated_total_plain_yes_no_labels(): void
     {
         // found reviewing the rebuilt demo's screens (2026-11-23)

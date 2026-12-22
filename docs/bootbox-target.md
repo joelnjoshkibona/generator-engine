@@ -73,7 +73,7 @@ as `danger`). `status` moves the record to that workflow code; `fields` lists th
 its dialog (required there). `from` lists the workflow statuses the action applies from (`["draft"]`): outside them the
 platform refuses it with the reason and the record's page does not offer it (contract 8); without it, every status. `bulk` puts it on the list's batch bar (no fields); every action, and
 creating, changing and deleting a record, can wait for approval once the Owner switches it on; `approval: "on"` starts a new
-organization with it on, and `false` with an `approval_why` rules it out (contract 17; `false` alone is read as left out). Rule out
+organization with it on, and `false` with an `approval_why` rules it out (contract 17; `false` alone is read as left out, and the generator says so). Rule out
 `create` and `edit` when the form takes a password, a key or a file in the request itself. The approver reads `effect`. Wizards, page actions, splash data,
 `operations` and other URL parameters are refused.
 

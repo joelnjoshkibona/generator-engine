@@ -429,7 +429,8 @@ final class ModuleSpec
 
     /**
      * P133: what a spec should say and does not (shown, never refused): a link to Users named like a person who acted
-     * without `fill`, a string named like a kind without `values`, no icon of its own.
+     * without `fill`, a string named like a kind without `values`, no icon of its own,
+     * an approval ruled out without a reason.
      *
      * @return list<string>
      */
@@ -450,6 +451,16 @@ final class ModuleSpec
         }
         if (! isset($this->spec['list']) && $this->looksLikeGallery()) {
             $out[] = 'its records are mainly an image: set "list": "grid" to list them as a gallery of thumbnails';
+        }
+        // contract 17: false alone used to mean "never waits"; whoever wrote it should know it no longer does
+        $approvals = array_intersect_key($this->spec, array_flip(self::RECORD_APPROVALS));
+        foreach ($this->spec['actions'] ?? [] as $key => $a) {
+            $approvals["actions.{$key}"] = $a;
+        }
+        foreach ($approvals as $where => $a) {
+            if (($a['approval'] ?? null) === false && ! isset($a['approval_why'])) {
+                $out[] = "{$where}: \"approval\": false without \"approval_why\" is read as left out, so the Owner can still make it wait; add \"approval_why\" if it must never wait";
+            }
         }
 
         return $out;
