@@ -338,7 +338,7 @@ final class ApiRenderer
         return [$out, $imports];
     }
 
-    /** P115: the rules of the document's lines and the total the person saw (an edit may leave the lines out). */
+    /** P115: the rules of the document's lines and the total the user saw (an edit may leave the lines out). */
     private function lineRules(string $op): string
     {
         if (($l = $this->spec->lines()) === null) {
@@ -357,7 +357,7 @@ final class ApiRenderer
         }
         $out .= self::I12.']'.($op === 'edit' ? ', false' : '')."),\n";
 
-        return $this->spec->priced() ? $out.self::I12."'total' => ['nullable', 'numeric'], // the total the person saw: a cent off is a 409\n" : $out;
+        return $this->spec->priced() ? $out.self::I12."'total' => ['nullable', 'numeric'], // the total the user saw: a cent off is a 409\n" : $out;
     }
 
     /** One field's rules as PHP, adding the classes they use to $imports. */
