@@ -570,12 +570,31 @@ final class ApiRenderer
 
         $withFields = array_filter($actions, fn ($a) => $a['fields'] !== [] && ! $a['approval']);
         if ($withFields !== []) {
-            $list = implode(', ', array_map(fn ($key, $a) => "'".Str::kebab($key)."' => ['".implode("', '", $a['fields'])."']", array_keys($withFields), $withFields));
+            // an action that applies from some statuses only is tried from one of them: from another it is refused before its fields are read
+            $first = $this->spec->workflow()['statuses'][0]['code'] ?? null;
+            $from = array_map(fn ($a) => ($a['from'] ?? []) === [] || in_array($first, $a['from'], true) ? null : $a['from'][0], $withFields);
+            $placed = array_filter($from) !== [];
+            $list = implode(', ', array_map(function ($key, $a) use ($from, $placed) {
+                $names = "['".implode("', '", $a['fields'])."']";
+
+                return "'".Str::kebab($key)."' => ".($placed ? "[{$names}, ".($from[$key] === null ? 'null' : "'{$from[$key]}'").']' : $names);
+            }, array_keys($withFields), $withFields));
+            $place = '';
+            if ($placed) {
+                $imports[] = "{$this->ns()}\\{$k}Model";
+                $imports[] = self::WORKFLOW_STATUSES;
+                $place = self::I12."if (\$status !== null) {\n"
+                    .self::I16."{$k}Model::withoutEvents(fn () => {$k}Model::query()->withoutGlobalScopes()->where('uuid', \$uuid)->firstOrFail()\n"
+                    .self::I16."    ->forceFill([{$k}Model::statusColumn() => app(WorkflowStatuses::class)->id('{$this->spec->workflow()['key']}', \$status)])->save());\n"
+                    .self::I12."}\n";
+            }
             $methods .= "\n".self::I4."public function test_an_actions_fields_are_validated(): void\n".self::I4."{\n"
                 .self::I8."\$org = \$this->makeOrganization('Kilima Retail');\n"
                 .self::I8."\$as = \$this->as(\$this->makeMember(\$org, 'owner'), \$org);\n"
-                .self::I8."\$uuid = \$this->record(\$org, \$as);\n"
-                .self::I8."foreach ([{$list}] as \$action => \$fields) {\n"
+                .($placed ? '' : self::I8."\$uuid = \$this->record(\$org, \$as);\n")
+                .self::I8."foreach ([{$list}] as \$action => ".($placed ? '[$fields, $status]' : '$fields').") {\n"
+                .($placed ? self::I12."\$uuid = \$this->record(\$org, \$as);\n" : '')
+                .$place
                 .self::I12."\$this->postJson(\"/api/{$route}/{\$uuid}/{\$action}\", [], \$as)->assertStatus(422)->assertJsonValidationErrors(\$fields);\n"
                 .self::I8."}\n".self::I4."}\n";
         }

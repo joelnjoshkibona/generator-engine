@@ -51,6 +51,7 @@ class CoreTest extends TestCase
             ['scope' => 'team'],
             ['columns' => [['name' => 'x_id', 'type' => 'foreignId']]],
             ['columns' => [['name' => 's_id', 'type' => 'workflow']], 'workflow' => null],
+            ['columns' => [['name' => 'repair_status_id', 'type' => 'workflow']], 'workflow' => ['key' => 'vehicle_repair', 'statuses' => [['code' => 'open', 'label' => 'Open']]]],
         ] as $bad) {
             try {
                 ModuleSpec::fromArray(array_filter($bad + ['module_name' => 'X', 'columns' => []], fn ($v) => $v !== null));

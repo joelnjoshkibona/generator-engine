@@ -176,6 +176,10 @@ final class ModuleSpec
             if (ColumnTypes::kind($column) === 'workflow' && empty($spec['workflow'])) {
                 throw new InvalidArgumentException("generator.json: {$column['name']} is a workflow column but there is no workflow");
             }
+            // the shell reads a record's status from `<workflow>_status_id` (HasWorkflowStatus): another name builds, then fails on the first record
+            if (ColumnTypes::kind($column) === 'workflow' && $column['name'] !== ($status = ($spec['workflow']['key'] ?? '').'_status_id')) {
+                throw new InvalidArgumentException("generator.json: {$column['name']} holds the status of the workflow '".($spec['workflow']['key'] ?? '')."', so it must be named {$status}");
+            }
         }
 
         self::checkPresentation($spec);
