@@ -78,7 +78,7 @@ organization with it on, and `false` with an `approval_why` rules it out (contra
 `operations` and other URL parameters are refused.
 
 A column may add `label` (list and filters), `form_label` (the form and the sort), `label_sw`, `values` and
-`values_sw` for an enum. A column of `type: workflow` is the workflow's status. A column's `default` (a string or an
+`values_sw` for an enum. A column of `type: workflow` is the workflow's status, named `<key>_status_id` after the workflow's key (another name is refused). A column's `default` (a string or an
 enum's value, a number, `true`/`false`) is the migration's default and what a new record's form starts on, on the web
 and the phone; an enum's default is one of its values.
 

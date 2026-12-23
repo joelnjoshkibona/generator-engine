@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.30.1 — 2026-12-23
+
+Writes for generator contract 17, as v3.30.0. Checked against Bootbox 5ef38c39: the generated example modules equal the
+hand-written ones, and the capability fixture is green.
+
+### Fixed
+
+- **A workflow's status column must be named `<key>_status_id`.** Another name used to build, then failed on the first
+  record; the definition is now refused, with the name it needs.
+- **The generated test of an action's fields** starts from a status the action applies from. An action with `from`
+  that leaves out the first status failed its own test.
+
+### Changed
+
+- An `approval: false` without an `approval_why` prints a note: it is read as left out, so the Owner can switch it on.
+- A priced document's total comment says "user".
+
 ## v3.30.0 — 2026-12-22
 
 Follows Bootbox to generator contract **17**: any action, and creating, changing or deleting a record, can wait for
