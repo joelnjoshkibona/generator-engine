@@ -27,7 +27,7 @@ final class ApiRenderer
 
     private const HAS_WORKFLOW_STATUS = 'App\Modules\Kernel\System\WorkflowStatuses\HasWorkflowStatus';
 
-    private const MEMBER_OF_ORGANIZATION = 'App\Platform\Rules\MemberOfOrganization';
+    private const USER_IN_THIS_ORGANIZATION = 'App\Platform\Rules\UserInThisOrganization';
 
     private const RULE = 'Illuminate\Validation\Rule';
 
@@ -374,8 +374,8 @@ final class ApiRenderer
                     case 'exists':
                         $parts[] = "'".($rule['scoped'] ? 'exists_in_org' : 'exists').":{$rule['table']},{$rule['column']}'";
                         if (($rule['module'] ?? null) === 'Users') {
-                            $parts[] = 'new MemberOfOrganization';
-                            $imports[] = self::MEMBER_OF_ORGANIZATION;
+                            $parts[] = 'new UserInThisOrganization';
+                            $imports[] = self::USER_IN_THIS_ORGANIZATION;
                         }
                         break;
                     case 'unique':
@@ -398,7 +398,7 @@ final class ApiRenderer
 
     /**
      * What every create in the module's tests sends beyond its name: a sample for each column, and for a required foreign
-     * key a record made in the test's organisation (a member for Users). A unique column gets a value of its own each
+     * key a record made in the test's organisation (a user for Users). A unique column gets a value of its own each
      * time, so two creates never collide.
      *
      * @return array{0: string, 1: list<string>}
@@ -418,7 +418,7 @@ final class ApiRenderer
                 }
                 $module = $c['relatedModule'];
                 if ($module === 'Users') {
-                    $value = "\$this->makeMember(\$org, 'viewer')->id";
+                    $value = "\$this->makeUserIn(\$org, 'viewer')->id";
                 } else {
                     $class = $this->modules->modelClass($module);
                     $imports[] = $class;
@@ -557,11 +557,11 @@ final class ApiRenderer
         $keys = implode(', ', array_map(fn ($key) => "'".Str::kebab($key)."'", array_keys($actions)));
         $methods = '';
 
-        $stranger = $this->spec->scope() === 'global' ? '' : self::I8."\$other = \$this->makeOrganization('Pwani Agro');\n".self::I8."\$stranger = \$this->as(\$this->makeMember(\$other, 'owner'), \$other);\n";
+        $stranger = $this->spec->scope() === 'global' ? '' : self::I8."\$other = \$this->makeOrganization('Pwani Agro');\n".self::I8."\$stranger = \$this->as(\$this->makeUserIn(\$other, 'owner'), \$other);\n";
         $methods .= self::I4."public function test_every_action_needs_its_permission".($stranger ? '_and_a_record_in_reach' : '')."(): void\n".self::I4."{\n"
             .self::I8."\$org = \$this->makeOrganization('Kilima Retail');\n"
-            .self::I8."\$uuid = \$this->record(\$org, \$this->as(\$this->makeMember(\$org, 'owner'), \$org));\n"
-            .self::I8."\$viewer = \$this->as(\$this->makeMember(\$org, 'viewer', [\$this->makeCustomRole(\$org, 'Readers', ['{$k}.list', '{$k}.view'])]), \$org);\n"
+            .self::I8."\$uuid = \$this->record(\$org, \$this->as(\$this->makeUserIn(\$org, 'owner'), \$org));\n"
+            .self::I8."\$viewer = \$this->as(\$this->makeUserIn(\$org, 'viewer', [\$this->makeCustomRole(\$org, 'Readers', ['{$k}.list', '{$k}.view'])]), \$org);\n"
             .$stranger
             .self::I8."foreach ([{$keys}] as \$action) {\n"
             .self::I12."\$this->postJson(\"/api/{$route}/{\$uuid}/{\$action}\", [], \$viewer)->assertForbidden();\n"
@@ -590,7 +590,7 @@ final class ApiRenderer
             }
             $methods .= "\n".self::I4."public function test_an_actions_fields_are_validated(): void\n".self::I4."{\n"
                 .self::I8."\$org = \$this->makeOrganization('Kilima Retail');\n"
-                .self::I8."\$as = \$this->as(\$this->makeMember(\$org, 'owner'), \$org);\n"
+                .self::I8."\$as = \$this->as(\$this->makeUserIn(\$org, 'owner'), \$org);\n"
                 .($placed ? '' : self::I8."\$uuid = \$this->record(\$org, \$as);\n")
                 .self::I8."foreach ([{$list}] as \$action => ".($placed ? '[$fields, $status]' : '$fields').") {\n"
                 .($placed ? self::I12."\$uuid = \$this->record(\$org, \$as);\n" : '')
@@ -606,9 +606,9 @@ final class ApiRenderer
             $list = implode(', ', array_map(fn ($key) => "'".Str::kebab($key)."'", array_keys($gated)));
             $methods .= "\n".self::I4."public function test_an_approval_action_waits_for_approval_while_its_workflow_applies(): void\n".self::I4."{\n"
                 .self::I8."\$org = \$this->makeOrganization('Kilima Retail');\n"
-                .self::I8."\$uuid = \$this->record(\$org, \$this->as(\$this->makeMember(\$org, 'owner'), \$org));\n"
+                .self::I8."\$uuid = \$this->record(\$org, \$this->as(\$this->makeUserIn(\$org, 'owner'), \$org));\n"
                 .self::I8."CurrentOrganization::instance()->run(\$org, fn () => RequestTypesCatalog::ensure()); // a workflow per approval action\n"
-                .self::I8."\$admin = \$this->as(\$this->makeMember(\$org, 'admin'), \$org);\n"
+                .self::I8."\$admin = \$this->as(\$this->makeUserIn(\$org, 'admin'), \$org);\n"
                 .self::I8."foreach ([{$list}] as \$action) {\n"
                 .self::I12."\$this->postJson(\"/api/{$route}/{\$uuid}/{\$action}\", [], \$admin)->assertStatus(409)->assertJsonPath('data.approval', true);\n"
                 .self::I8."}\n".self::I4."}\n";
@@ -623,7 +623,7 @@ final class ApiRenderer
             $list = implode(', ', array_map(fn ($key, $a) => "'".Str::kebab($key)."' => '{$actions[$a['reverses']]['status']}'", array_keys($reverses), $reverses));
             $methods .= "\n".self::I4."public function test_a_reverse_action_with_nothing_to_undo_is_refused(): void\n".self::I4."{\n"
                 .self::I8."\$org = \$this->makeOrganization('Kilima Retail');\n"
-                .self::I8."\$as = \$this->as(\$this->makeMember(\$org, 'owner'), \$org);\n"
+                .self::I8."\$as = \$this->as(\$this->makeUserIn(\$org, 'owner'), \$org);\n"
                 .self::I8."\$uuid = \$this->record(\$org, \$as);\n"
                 .self::I8."foreach ([{$list}] as \$action => \$status) {\n"
                 .self::I12."{$k}Model::withoutEvents(fn () => {$k}Model::query()->withoutGlobalScopes()->where('uuid', \$uuid)->firstOrFail()\n"
@@ -638,7 +638,7 @@ final class ApiRenderer
         return ["Tests/{$k}ActionsContractTest.php" => "<?php\n\nnamespace {$this->ns()}\\Tests;\n\n{$uses}\n"
             ."/** the {$record} actions' contract (permission, reach, fields, approval".($reverses !== [] ? ', nothing to undo' : '')."). Generated: rewritten every run. */\n"
             ."class {$k}ActionsContractTest extends TestCase\n{\n".self::I4."use WorksInOrganizations;\n\n"
-            .self::I4."private function as(\$user, \$org): array\n".self::I4."{\n".self::I8."\$this->app['auth']->forgetGuards();\n".self::I8."\$this->app->forgetScopedInstances();\n\n".self::I8."return \$this->asMember(\$user, \$org);\n".self::I4."}\n\n"
+            .self::I4."private function as(\$user, \$org): array\n".self::I4."{\n".self::I8."\$this->app['auth']->forgetGuards();\n".self::I8."\$this->app->forgetScopedInstances();\n\n".self::I8."return \$this->asUserIn(\$user, \$org);\n".self::I4."}\n\n"
             .self::I4."private function fields(\$org): array\n".self::I4."{\n".self::I8."return [\n{$fields}".self::I8."];\n".self::I4."}\n\n"
             .self::I4."private function record(\$org, array \$as): string\n".self::I4."{\n"
             .self::I8."return \$this->postJson('/api/{$route}/create', ['{$lc}' => 'Contract {$record}'{$at}] + \$this->fields(\$org), \$as)->assertCreated()->json('data.uuid');\n"

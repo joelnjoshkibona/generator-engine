@@ -99,10 +99,10 @@ class BootboxTargetTest extends TestCase
         $r = (new ApiRenderer(CoreTest::tasks(), new ArrayModuleResolver))->render();
         $create = $r['slots']['Services/TasksCreateService.php']['rules'];
         $this->assertStringContainsString("'name' => ['required', 'string', 'max:200', 'unique_in_org:tasks,name'],", $create);
-        $this->assertStringContainsString("'assignee_id' => ['nullable', 'integer', 'exists:users,id', new MemberOfOrganization],", $create);
+        $this->assertStringContainsString("'assignee_id' => ['nullable', 'integer', 'exists:users,id', new UserInThisOrganization],", $create);
         $this->assertStringContainsString("'project_id' => ['required', 'integer', 'exists_in_org:projects,id'],", $create);
         $this->assertStringContainsString('"unique_in_org:tasks,name,{$id}"', $r['slots']['Services/TasksEditService.php']['rules']);
-        $this->assertContains('App\Platform\Rules\MemberOfOrganization', $r['imports']['Services/TasksCreateService.php']);
+        $this->assertContains('App\Platform\Rules\UserInThisOrganization', $r['imports']['Services/TasksCreateService.php']);
         $this->assertContains('App\Modules\Kernel\System\WorkflowStatuses\WorkflowStatuses', $r['imports']['Services/TasksListService.php']);
         $this->assertStringContainsString("public function project(): BelongsTo\n    {\n        return \$this->belongsTo(ProjectsModel::class, 'project_id');", $r['slots']['TasksModel.php']['relations']);
         $this->assertStringContainsString("'project_id' => ProjectsModel::factory(),", $r['slots']['TasksFactory.php']['definition']);
@@ -123,15 +123,15 @@ class BootboxTargetTest extends TestCase
         $dir = sys_get_temp_dir().'/gen-contract-'.uniqid();
         mkdir($dir);
         try {
-            file_put_contents("{$dir}/kit.json", '{"generator_contract": 17}');
-            $this->assertSame(17, BootboxGenerator::contract("{$dir}/kit.json"));
-            foreach (['{"generator_contract": 16}', '{"generator_contract": 18}', '{}'] as $kit) {
+            file_put_contents("{$dir}/kit.json", '{"generator_contract": 18}');
+            $this->assertSame(18, BootboxGenerator::contract("{$dir}/kit.json"));
+            foreach (['{"generator_contract": 17}', '{"generator_contract": 19}', '{}'] as $kit) {
                 file_put_contents("{$dir}/kit.json", $kit);
                 try {
                     BootboxGenerator::contract("{$dir}/kit.json");
                     $this->fail("accepted {$kit}");
                 } catch (RuntimeException $e) {
-                    $this->assertStringContainsString('this generator writes for 17', $e->getMessage());
+                    $this->assertStringContainsString('this generator writes for 18', $e->getMessage());
                 }
             }
         } finally {
@@ -283,8 +283,8 @@ class BootboxTargetTest extends TestCase
         $this->assertStringContainsString("throw new ApplicationException('This task is already Done.');", $close);
         $this->assertStringContainsString("\$record->update([\$record::statusColumn() => app(WorkflowStatuses::class)->id('task', 'done')]);", $close);
         $reassign = $r['once']['Services/TasksReassignService.php'];
-        $this->assertStringContainsString("'assignee_id' => ['required', 'integer', 'exists:users,id', new MemberOfOrganization],", $reassign);
-        $this->assertStringContainsString('use App\\Platform\\Rules\\MemberOfOrganization;', $reassign);
+        $this->assertStringContainsString("'assignee_id' => ['required', 'integer', 'exists:users,id', new UserInThisOrganization],", $reassign);
+        $this->assertStringContainsString('use App\\Platform\\Rules\\UserInThisOrganization;', $reassign);
         $this->assertStringContainsString('$record->update($data);', $reassign);
 
         $test = $r['files']['Tests/TasksActionsContractTest.php'];
@@ -370,7 +370,7 @@ class BootboxTargetTest extends TestCase
         $root = sys_get_temp_dir().'/gen-sync-'.uniqid();
         $dir = "{$root}/api/app/Modules/Custom/Work/Tasks";
         mkdir($dir, 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 17}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 18}');
         $spec = "{$root}/tasks.json";
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('the skeleton exists'), fn () => null);
         try {
@@ -420,7 +420,7 @@ class BootboxTargetTest extends TestCase
         mkdir($app, 0755, true);
         mkdir("{$outer}/web/scripts", 0755, true); // not the product's: never used
         mkdir("{$outer}/phone", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 17}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 18}');
         $said = [];
         $generator = new BootboxGenerator($app, new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null,
             function (string $line) use (&$said) {
@@ -441,7 +441,7 @@ class BootboxTargetTest extends TestCase
         $root = sys_get_temp_dir().'/gen-phone-'.uniqid();
         mkdir("{$root}/api", 0755, true);
         mkdir("{$root}/phone/ui", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 17}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 18}');
         $ran = [];
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null, null,
             function (array $args, string $cwd) use (&$ran) {
