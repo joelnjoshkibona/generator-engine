@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.31.0 — 2026-12-24
+
+Follows Bootbox to generator contract **18** ("user" instead of "member" in the code). Writes for contract 18 only: a
+product needs Bootbox v1.1.0 or later (kit.json `generator_contract: 18`). Checked against Bootbox v1.1.0: the generated
+example modules equal the hand-written ones, and the capability fixture is green (without the browser tests).
+
+### Changed
+
+- Generated tests call `makeUserIn(` and `asUserIn(`; they were `makeMember(` and `asMember(`, with the same arguments.
+- The rule for a user of the organization is `UserInThisOrganization`; it was `MemberOfOrganization`.
+
+An existing product renames its own files with the command in Bootbox's changelog, under v1.1.0.
+
 ## v3.30.1 — 2026-12-23
 
 Writes for generator contract 17, as v3.30.0. Checked against Bootbox 5ef38c39: the generated example modules equal the
