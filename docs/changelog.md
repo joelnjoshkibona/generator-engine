@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.31.2 — 2026-12-26
+
+Writes for generator contract 18, as v3.31.1. Checked against Bootbox's main after v1.4.0 (b2ed7603) with its P170 change
+to the examples: the generated example modules equal the hand-written ones, and the capability fixture is green.
+
+### Changed
+
+- Lists never cut text (P170): on the phone, a list row's name and the line under it wrap; on the web, so does the
+  caption of a picture grid. Generate a module again to get it.
+
 ## v3.31.1 — 2026-12-26
 
 Writes for generator contract 18, as v3.31.0. Checked against Bootbox v1.4.0: the capability fixture is green, and the

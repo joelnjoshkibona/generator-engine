@@ -436,7 +436,7 @@ VUE;
             $slots['gallery'] = self::I6."<CardGrid v-if=\"gallery && LS.rows.value.length\" class=\"p-3\" :rows=\"LS.rows.value\" :columns=\"4\" row-key=\"uuid\" :row-label=\"(r) => String(r.{$lc})\" data-testid=\"{$this->kebab}-gallery\" @open=\"openRow\">\n"
                 .self::I8."<template #card=\"{ row }\">\n"
                 .self::I8."  <div class=\"relative z-10\"><MediaValue :uuid=\"row.{$pic}\" fill :named=\"false\" /></div>\n"
-                .self::I8."  <span class=\"block truncate px-0.5 text-sm font-medium\">{{ row.{$lc} }}</span>\n"
+                .self::I8."  <span class=\"block break-words px-0.5 text-sm font-medium\">{{ row.{$lc} }}</span>\n"
                 .self::I8."</template>\n"
                 // the same Edit and Delete a row has, in the card's corner (above its link)
                 .self::I8."<template #actions=\"{ row }\">\n"
