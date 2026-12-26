@@ -194,8 +194,8 @@ final class PhoneRenderer
         foreach ($this->spec->foreignKeys() as $c) {
             $parts[] = 'row.'.ColumnTypes::relationKey($c['name']).'?.'.$this->modules->labelColumn($c['relatedModule']);
         }
-        $second = $parts === [] ? '' : "<span class=\"block truncate text-xs text-muted-foreground\">{{ [".implode(', ', $parts)."].filter(Boolean).join(' · ') }}</span>";
-        $cells = self::I12.'  '."<span class=\"min-w-0 flex-1\"><span class=\"block truncate text-sm font-medium\">{{ row.{$lc} }}</span>{$second}</span>\n";
+        $second = $parts === [] ? '' : "<span class=\"block break-words text-xs text-muted-foreground\">{{ [".implode(', ', $parts)."].filter(Boolean).join(' · ') }}</span>";
+        $cells = self::I12.'  '."<span class=\"min-w-0 flex-1\"><span class=\"block break-words text-sm font-medium\">{{ row.{$lc} }}</span>{$second}</span>\n";
         if ($wf !== null) {
             $n = $wf['name'];
             $cells .= self::I12.'  '."<span v-if=\"statuses.byId(row.{$n})\" :class=\"['shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium', TONES[statuses.byId(row.{$n})!.tone].cls]\">{{ statuses.label(statuses.byId(row.{$n})!, locale) }}</span>\n";
