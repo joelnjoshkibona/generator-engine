@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.31.1 — 2026-12-26
+
+Writes for generator contract 18, as v3.31.0. Checked against Bootbox v1.4.0: the capability fixture is green, and the
+generated example modules equal the hand-written ones once the Task notes example takes the new label key below.
+
+### Fixed
+
+- Phone: a field named `title` no longer replaces the module's name in its page heading and menu. A field whose short
+  name is one of the module's own words (`title`, `new`, `edit`, `empty`, `save`, ...) has its label under
+  `<module>.fields.<name>`; every other label key is unchanged. Generating a module again puts its name back.
+
 ## v3.31.0 — 2026-12-24
 
 Follows Bootbox to generator contract **18** ("user" instead of "member" in the code). Writes for contract 18 only: a
