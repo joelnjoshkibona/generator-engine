@@ -27,6 +27,15 @@ class BootboxPhoneTest extends TestCase
         ]), new ArrayModuleResolver))->render();
     }
 
+    public function test_a_field_named_like_a_word_of_the_module_does_not_replace_it(): void
+    {
+        $r = self::claims();
+        $this->assertSame(['Tasks', 'Title'], [$r['locales']['en']['title'], $r['locales']['en']['fields.title']]);
+        $this->assertNotSame('Title', $r['locales']['sw']['title']);
+        $this->assertStringContainsString(":label=\"t('claims.fields.title')\"", $r['slots']['screens/ClaimsSheet.vue']['fields']);
+        $this->assertStringContainsString("t('claims.amount')", $r['slots']['screens/ClaimsSheet.vue']['fields']);
+    }
+
     public function test_every_core_field_uses_the_phones_own_pickers(): void
     {
         $r = self::claims();

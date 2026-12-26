@@ -71,6 +71,17 @@ final class PhoneRenderer
         return Str::camel(preg_replace('/_(id|date|at)$/', '', $c['name']));
     }
 
+    /** The words the module itself has in its phone locale file (make-module.mjs, and the ones locales() adds). */
+    private const MODULE_WORDS = ['title', 'empty', 'loadFailed', 'new', 'edit', 'save', 'saved', 'delete', 'keep', 'deleteTitle', 'deleteText', 'deleted', 'lines', 'values', 'tabs', 'sections', 'fields'];
+
+    /** A field's label key: its short name, or `fields.<short>` when the module has a word of that name (`title` is the module's own name). */
+    private function word(array $c): string
+    {
+        $short = $this->short($c);
+
+        return in_array($short, self::MODULE_WORDS, true) ? "fields.{$short}" : $short;
+    }
+
     /** The columns of the form, the location last for a location-scoped module (P12). */
     private function fields(): array
     {
@@ -254,7 +265,7 @@ final class PhoneRenderer
         // P133 (amended 2026-11-23): a few fields in several sections merge into one Details card (Sections::compact)
         $picture = null;
         if (($pic = Sections::pictureColumn($this->spec)) !== null) {
-            $picture = ["<Row v-if=\"rec?.{$pic}\" :k=\"t('{$ns}.{$this->short($this->spec->column($pic))}')\" data-testid=\"{$this->kebab}-{$pic}-file\"><MediaView :value=\"rec.{$pic}\" :size=\"56\" /></Row>", "rec?.{$pic}"];
+            $picture = ["<Row v-if=\"rec?.{$pic}\" :k=\"t('{$ns}.{$this->word($this->spec->column($pic))}')\" data-testid=\"{$this->kebab}-{$pic}-file\"><MediaView :value=\"rec.{$pic}\" :size=\"56\" /></Row>", "rec?.{$pic}"];
             $imports['@/components/ui/MediaView.vue'] = ['default:MediaView'];
         }
         $icons = ['details' => 'ListChecks', 'amounts' => 'Banknote', 'links' => 'Link', 'dates' => 'CalendarDays'];
@@ -266,7 +277,7 @@ final class PhoneRenderer
                 foreach ($section['entries'] as $e) {
                     $n = $e['col']['name'];
                     $req = empty($e['col']['nullable']);
-                    $notes .= self::I6.'<Card'.($req ? '' : " v-if=\"rec?.{$n}\"")." :title=\"t('{$ns}.{$this->short($e['col'])}')\" icon=\"AlignLeft\"><p class=\"whitespace-pre-line py-2 text-sm\">{{ rec".($req ? '?' : '').".{$n} }}</p></Card>\n";
+                    $notes .= self::I6.'<Card'.($req ? '' : " v-if=\"rec?.{$n}\"")." :title=\"t('{$ns}.{$this->word($e['col'])}')\" icon=\"AlignLeft\"><p class=\"whitespace-pre-line py-2 text-sm\">{{ rec".($req ? '?' : '').".{$n} }}</p></Card>\n";
                 }
 
                 continue;
@@ -298,7 +309,7 @@ final class PhoneRenderer
             $facts .= $card("t('phone.sections.details')", 'ListChecks', $rows, $present, in_array(true, array_column($groups, 'always'), true));
         } else {
             if ($picture !== null) {
-                $facts .= $card("t('{$ns}.{$this->short($this->spec->column($pic))}')", 'Image', [$picture[0]], [$picture[1]], false);
+                $facts .= $card("t('{$ns}.{$this->word($this->spec->column($pic))}')", 'Image', [$picture[0]], [$picture[1]], false);
             }
             foreach ($groups as $g) {
                 $facts .= $card($g['title'], $g['icon'], $g['rows'], $g['present'], $g['always']);
@@ -433,7 +444,7 @@ final class PhoneRenderer
         }
         $c = $e['col'];
         $n = $c['name'];
-        $k = "t('{$ns}.{$this->short($c)}')";
+        $k = "t('{$ns}.{$this->word($c)}')";
         $req = empty($c['nullable']);
         $kind = ColumnTypes::kind($c);
         $imports = [];
@@ -512,7 +523,7 @@ final class PhoneRenderer
             $n = $c['name'];
             $kind = ColumnTypes::kind($c);
             $nullable = ! empty($c['nullable']);
-            $label = "t('{$ns}.{$this->short($c)}')";
+            $label = "t('{$ns}.{$this->word($c)}')";
             $err = self::I8."<ErrorLine :show=\"!!errors.{$n}\">{{ errors.{$n} }}</ErrorLine>\n";
             // contract 16: a field drawn as the form's settings say (locked, hidden, disabled), under its label
             $open = self::I6."<FormField name=\"{$n}\" :label=\"{$label}\" :context=\"context\">\n";
@@ -528,7 +539,7 @@ final class PhoneRenderer
                     $state .= "const {$n} = ref<number | null>(null)\n";
                     $reset .= self::I2."{$n}.value = props.row?.{$n} ?? null\n";
                     $input .= self::I8."...({$n}.value !== null ? { {$n}: {$n}.value } : {}),\n";
-                    $fields .= self::I6."<div v-if=\"row\">\n".self::I8."<Label>{{ {$label} }}</Label>\n".self::I8."<OptionPick :model-value=\"{$n}\" :options=\"statusOptions\" :label=\"{$label}\" :placeholder=\"t('{$ns}.{$this->short($c)}First')\" testid=\"{$k}-{$n}\" @update:model-value=\"(v) => ({$n} = v === null ? null : Number(v))\" />\n".$err.self::I6."</div>\n";
+                    $fields .= self::I6."<div v-if=\"row\">\n".self::I8."<Label>{{ {$label} }}</Label>\n".self::I8."<OptionPick :model-value=\"{$n}\" :options=\"statusOptions\" :label=\"{$label}\" :placeholder=\"t('{$ns}.{$this->word($c)}First')\" testid=\"{$k}-{$n}\" @update:model-value=\"(v) => ({$n} = v === null ? null : Number(v))\" />\n".$err.self::I6."</div>\n";
                     $imports['@/components/ui/OptionPick.vue'] = ['default:OptionPick'];
                     $imports['@/components/ui/Label.vue'] = ['default:Label'];
                     break;
@@ -724,8 +735,8 @@ final class PhoneRenderer
                 continue;
             }
             $label = $c['form_label'] ?? ColumnTypes::label($c);
-            $en[$short] = $label;
-            $sw_or($short, $c['label_sw'] ?? null, $label);
+            $en[$this->word($c)] = $label;
+            $sw_or($this->word($c), $c['label_sw'] ?? null, $label);
             foreach (ColumnTypes::kind($c) === 'enum' ? ($c['values'] ?? []) : [] as $v) {
                 $en["values.{$short}.{$v}"] = ColumnTypes::valueLabel($c, (string) $v);
                 $sw_or("values.{$short}.{$v}", $c['values_sw'][$v] ?? null, ColumnTypes::valueLabel($c, (string) $v));
@@ -739,6 +750,10 @@ final class PhoneRenderer
         }
         if (isset($this->spec->raw()['labels_sw'])) {
             $sw['title'] = $this->spec->raw()['labels_sw'];
+        }
+        if (isset($en['fields.title'])) { // the skeleton, and engines before v3.31.1, wrote the field's label over the module's name
+            $en['title'] = $this->spec->recordLabels();
+            $sw['title'] ??= $en['title'];
         }
         if (($l = $this->spec->lines()) !== null) {
             $en['lines'] = 'Lines';
