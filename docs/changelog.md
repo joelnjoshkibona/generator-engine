@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.32.0 — 2026-12-29
+
+Follows Bootbox to generator contract **19** (lists in three views). Writes for contract 19 only: a product needs Bootbox
+v1.6.0 or later (kit.json `generator_contract: 19`). Checked against Bootbox v1.6.0: the generated example modules equal
+the hand-written ones, and the capability fixture is green (both without the browser tests).
+
+### Changed
+
+- Web: a list column has no width or fold of its own (`min`, `fold: 'meta'`, `fold: 'more'`, `metaLabel` and `foldSlot`
+  are no longer written). Bootbox measures the columns, and labels the ones it folds.
+- `"meta": false` on a column lets it leave a narrow list before the others (priority 4 or later).
+- `"metaLabel"` on a column is still accepted, and has no effect: every folded value has its label.
+
 ## v3.31.2 — 2026-12-26
 
 Writes for generator contract 18, as v3.31.1. Checked against Bootbox's main after v1.4.0 (b2ed7603) with its P170 change
