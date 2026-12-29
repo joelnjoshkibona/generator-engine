@@ -123,15 +123,15 @@ class BootboxTargetTest extends TestCase
         $dir = sys_get_temp_dir().'/gen-contract-'.uniqid();
         mkdir($dir);
         try {
-            file_put_contents("{$dir}/kit.json", '{"generator_contract": 18}');
-            $this->assertSame(18, BootboxGenerator::contract("{$dir}/kit.json"));
-            foreach (['{"generator_contract": 17}', '{"generator_contract": 19}', '{}'] as $kit) {
+            file_put_contents("{$dir}/kit.json", '{"generator_contract": 19}');
+            $this->assertSame(19, BootboxGenerator::contract("{$dir}/kit.json"));
+            foreach (['{"generator_contract": 17}', '{"generator_contract": 20}', '{}'] as $kit) {
                 file_put_contents("{$dir}/kit.json", $kit);
                 try {
                     BootboxGenerator::contract("{$dir}/kit.json");
                     $this->fail("accepted {$kit}");
                 } catch (RuntimeException $e) {
-                    $this->assertStringContainsString('this generator writes for 18', $e->getMessage());
+                    $this->assertStringContainsString('this generator writes for 19', $e->getMessage());
                 }
             }
         } finally {
@@ -370,7 +370,7 @@ class BootboxTargetTest extends TestCase
         $root = sys_get_temp_dir().'/gen-sync-'.uniqid();
         $dir = "{$root}/api/app/Modules/Custom/Work/Tasks";
         mkdir($dir, 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 18}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 19}');
         $spec = "{$root}/tasks.json";
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('the skeleton exists'), fn () => null);
         try {
@@ -420,7 +420,7 @@ class BootboxTargetTest extends TestCase
         mkdir($app, 0755, true);
         mkdir("{$outer}/web/scripts", 0755, true); // not the product's: never used
         mkdir("{$outer}/phone", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 18}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 19}');
         $said = [];
         $generator = new BootboxGenerator($app, new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null,
             function (string $line) use (&$said) {
@@ -441,7 +441,7 @@ class BootboxTargetTest extends TestCase
         $root = sys_get_temp_dir().'/gen-phone-'.uniqid();
         mkdir("{$root}/api", 0755, true);
         mkdir("{$root}/phone/ui", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 18}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 19}');
         $ran = [];
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null, null,
             function (array $args, string $cwd) use (&$ran) {

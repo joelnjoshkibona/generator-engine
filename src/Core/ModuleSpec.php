@@ -605,10 +605,10 @@ final class ModuleSpec
                 throw new InvalidArgumentException("generator.json: {$c['name']}'s fill is user, workflow or server (P133)");
             }
             if (isset($c['meta']) && ! is_bool($c['meta'])) {
-                throw new InvalidArgumentException("generator.json: {$c['name']}'s meta is true or false: false keeps it off the list's meta line (contract 12)");
+                throw new InvalidArgumentException("generator.json: {$c['name']}'s meta is true or false: false lets it leave a narrow list first (contract 19)");
             }
             if (isset($c['metaLabel']) && ! is_bool($c['metaLabel'])) {
-                throw new InvalidArgumentException("generator.json: {$c['name']}'s metaLabel is true or false: false shows a number or date bare on the list's meta line (contract 13)");
+                throw new InvalidArgumentException("generator.json: {$c['name']}'s metaLabel is true or false (without effect since contract 19: every folded value has its label)");
             }
             if (isset($c['span']) && ! in_array($c['span'], [1, 2, 3, 4], true)) {
                 throw new InvalidArgumentException("generator.json: {$c['name']}'s span is 1, 2, 3 or 4 quarters of a row (P133)");

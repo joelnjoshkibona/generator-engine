@@ -362,18 +362,18 @@ VUE;
             $head = "{ key: '{$sh}', label: t('{$ns}.columns.{$sh}'), ";
             switch ($col['kind']) {
                 case 'label':
-                    $cols .= self::I2.$head."identity: true, priority: 1, min: 220, sort: '{$n}', text: (r) => r.{$n} },\n";
+                    $cols .= self::I2.$head."identity: true, priority: 1, sort: '{$n}', text: (r) => r.{$n} },\n";
                     break;
                 case 'number':
-                    $cols .= self::I2.$head."priority: 2, min: 130, fold: 'meta', sort: '{$n}', text: (r) => r.{$n} },\n";
+                    $cols .= self::I2.$head."priority: 2, sort: '{$n}', text: (r) => r.{$n} },\n";
                     break;
                 case 'total':
                     // P133 (the design review): a document's total is the row's hero number
-                    $cols .= self::I2.$head."hero: true, priority: 1, min: 110, sort: 'total', text: (r) => money(Number(r.total)) },\n";
+                    $cols .= self::I2.$head."hero: true, priority: 1, sort: 'total', text: (r) => money(Number(r.total)) },\n";
                     $imports['@/components/app/doc-lines'] = ['money'];
                     break;
                 case 'status':
-                    $cols .= self::I2.$head."status: true, priority: 2, min: 120, text: (r) => { const s = statuses.byId(r.{$n}); return s ? statuses.label(s, locale.value) : '' } },\n";
+                    $cols .= self::I2.$head."status: true, priority: 2, text: (r) => { const s = statuses.byId(r.{$n}); return s ? statuses.label(s, locale.value) : '' } },\n";
                     $cells .= self::I8."<template #cell-status=\"{ row }\"><StatusPill workflow=\"{$this->spec->workflow()['key']}\" :code=\"statuses.byId(row.{$n})?.code\" /></template>\n";
                     $imports['@/components/app/status-pill'] = ['StatusPill'];
                     break;
@@ -383,9 +383,7 @@ VUE;
                     if ($fmt === 'when') {
                         $imports['@/app/lib/dates'] = ['when'];
                     }
-                    // a datetime's text is longer ("25 Nov 2026, 10:39"): its column is wider, or the time is cut
-                    $min = $fmt === 'when' ? 150 : 110;
-                    $cols .= self::I2.$head."priority: 2, min: {$min}, fold: '".self::fold($col)."',".self::metaLabel($col)." sort: '{$n}', text: (r) => {$fmt}(r.{$n}) },\n";
+                    $cols .= self::I2.$head."priority: ".self::priority($col, 2).", sort: '{$n}', text: (r) => {$fmt}(r.{$n}) },\n";
                     break;
                 case 'string':
                 case 'integer':
@@ -397,21 +395,20 @@ VUE;
                         $imports['@/app/lib/numbers'] = ['formatAmount'];
                     }
                     $cols .= self::I2.$head.match ($col['kind']) {
-                        'string' => "priority: 3, min: 120, fold: '".self::fold($col)."', text: (r) => {$text} },",
-                        'integer', 'decimal' => $n === $hero ? "hero: true, priority: 1, min: 100, text: (r) => {$text} }," : "priority: 3, min: 100, fold: '".self::fold($col)."',".self::metaLabel($col)." right: true, text: (r) => {$text} },",
-                        'enum' => "priority: 3, min: 110, fold: 'badge', text: (r) => {$text} },",
-                        // contract 12: a yes/no never joins the meta line bare ("Yes · No"): it waits in "+N more", labelled
-                        'boolean' => "priority: 4, min: 90, fold: 'more', text: (r) => {$text} },",
+                        'string' => 'priority: '.self::priority($col, 3).", text: (r) => {$text} },",
+                        'integer', 'decimal' => $n === $hero ? "hero: true, priority: 1, text: (r) => {$text} }," : 'priority: '.self::priority($col, 3).", right: true, text: (r) => {$text} },",
+                        'enum' => "priority: 3, fold: 'badge', text: (r) => {$text} },",
+                        'boolean' => "priority: 4, text: (r) => {$text} },",
                     }."\n";
                     break;
                 case 'link':
                     [$key, $lc, $module] = [$col['rowKey'], $col['labelColumn'], $col['module']];
-                    $cols .= self::I2.$head."priority: {$col['priority']}, min: 150, fold: 'meta', foldSlot: true, text: (r) => r.{$key}?.{$lc} ?? '' },\n";
+                    $cols .= self::I2.$head."priority: {$col['priority']}, text: (r) => r.{$key}?.{$lc} ?? '' },\n";
                     $cells .= self::I8."<template #cell-{$sh}=\"{ row }\"><RecordLink v-if=\"row.{$key}\" module=\"{$module}\" :value=\"{ id: row.{$key}.id, uuid: row.{$key}.uuid, label: row.{$key}.{$lc} }\" /></template>\n";
                     $imports['@/components/app/record-link'] = ['RecordLink'];
                     break;
                 case 'created':
-                    $cols .= self::I2.$head."priority: 5, min: 120, fold: 'meta', metaLabel: true, sort: 'created_at', text: (r) => day(r.created_at) },\n";
+                    $cols .= self::I2.$head."priority: 5, sort: 'created_at', text: (r) => day(r.created_at) },\n";
                     break;
             }
         }
@@ -610,21 +607,12 @@ VUE;
     }
 
     /**
-     * Where a folded list column goes (contract 12): the meta line, or straight to the "+N more" strip (labelled there)
-     * when its spec says "meta": false (a hash, a code, anything that reads as noise beside the name).
+     * How long a list column stays in the row (contract 19: Bootbox measures the widths, and labels what it folds). One whose
+     * spec says "meta": false (a hash, a code, anything that reads as noise beside the name) leaves before the others.
      */
-    private static function fold(array $col): string
+    private static function priority(array $col, int $usual): int
     {
-        return (($col['spec'] ?? [])['meta'] ?? true) === false ? 'more' : 'meta';
-    }
-
-    /**
-     * Contract 13: a number or a date on the meta line reads with its column's label ("Due 15 Dec 2026", "Progress 2"); bare,
-     * two dates or a lone number can't be told apart. A spec's "metaLabel": false keeps it bare.
-     */
-    private static function metaLabel(array $col): string
-    {
-        return (($col['spec'] ?? [])['metaLabel'] ?? true) === false ? '' : ' metaLabel: true,';
+        return (($col['spec'] ?? [])['meta'] ?? true) === false ? max(4, $usual) : $usual;
     }
 
     /**

@@ -91,7 +91,7 @@ class BootboxWebTest extends TestCase
         $this->assertSame('Reassign', $r['locales']['sw_fallback']['actions.reassign.label']);
     }
 
-    public function test_a_yes_no_or_a_column_kept_off_the_meta_line_waits_in_more(): void // contract 12
+    public function test_a_yes_no_or_a_column_marked_as_noise_leaves_the_list_first(): void // contract 19
     {
         $spec = CoreTest::tasks(['columns' => [
             ['name' => 'name', 'type' => 'string', 'length' => 200],
@@ -102,16 +102,16 @@ class BootboxWebTest extends TestCase
             ['name' => 'created_at', 'type' => 'datetime'],
         ]]);
         $cols = (new WebRenderer($spec, new ArrayModuleResolver))->render()['slots']['pages/TasksPage.vue']['columns'];
-        $this->assertStringContainsString("{ key: 'code', label: t('tasks.columns.code'), priority: 3, min: 120, fold: 'more',", $cols);
-        $this->assertStringContainsString("{ key: 'note', label: t('tasks.columns.note'), priority: 3, min: 120, fold: 'meta',", $cols);
-        $this->assertStringContainsString("{ key: 'urgent', label: t('tasks.columns.urgent'), priority: 4, min: 90, fold: 'more',", $cols);
-        $this->assertStringContainsString("{ key: 'due', label: t('tasks.columns.due'), priority: 2, min: 110, fold: 'more', metaLabel: true, sort: 'due_date',", $cols);
+        $this->assertStringContainsString("{ key: 'code', label: t('tasks.columns.code'), priority: 4, text:", $cols);
+        $this->assertStringContainsString("{ key: 'note', label: t('tasks.columns.note'), priority: 3, text:", $cols);
+        $this->assertStringContainsString("{ key: 'urgent', label: t('tasks.columns.urgent'), priority: 4, text:", $cols);
+        $this->assertStringContainsString("{ key: 'due', label: t('tasks.columns.due'), priority: 4, sort: 'due_date',", $cols);
 
         $this->expectExceptionMessage("code's meta is true or false");
         CoreTest::tasks(['columns' => [['name' => 'name', 'type' => 'string'], ['name' => 'code', 'type' => 'string', 'meta' => 'no']]]);
     }
 
-    public function test_a_number_or_a_date_on_the_meta_line_reads_with_its_label_and_a_datetime_keeps_its_time(): void // contract 13
+    public function test_a_list_column_has_no_width_or_fold_of_its_own_and_a_datetime_keeps_its_time(): void // contracts 13, 19
     {
         $spec = CoreTest::tasks(['columns' => [
             ['name' => 'name', 'type' => 'string', 'length' => 200],
@@ -127,14 +127,13 @@ class BootboxWebTest extends TestCase
         $this->assertSame(['when'], $r['imports']['pages/TasksPage.vue']['@/app/lib/dates']);
         $this->assertStringContainsString("value: when(r.started_at)", $r['slots']['pages/TasksDetailPage.vue']['overview']);
         $this->assertSame(['when'], $r['imports']['pages/TasksDetailPage.vue']['@/app/lib/dates']);
-        $this->assertStringContainsString("{ key: 'note', label: t('tasks.columns.note'), priority: 3, min: 120, fold: 'meta', text:", $cols); // words stay bare
-        $this->assertStringContainsString("{ key: 'quantity', label: t('tasks.columns.quantity'), priority: 3, min: 100, fold: 'meta', metaLabel: true, right: true,", $cols);
-        $this->assertStringContainsString("{ key: 'step', label: t('tasks.columns.step'), priority: 3, min: 100, fold: 'meta', right: true,", $cols);
-        $this->assertStringContainsString("{ key: 'due', label: t('tasks.columns.due'), priority: 2, min: 110, fold: 'meta', metaLabel: true, sort: 'due_date', text: (r) => day(r.due_date) },", $cols);
-        $this->assertMatchesRegularExpression("/key: 'started[a-z_]*'.*fold: 'meta', metaLabel: true, sort: 'started_at', text: \(r\) => when\(r\.started_at\) \},/", $cols);
-        $this->assertStringContainsString("fold: 'meta', metaLabel: true, sort: 'created_at', text: (r) => day(r.created_at) },", $cols);
-        $this->assertStringContainsString("priority: 2, min: 150, fold: 'meta', metaLabel: true, sort: 'started_at'", $cols); // wider than a date: the time fits
-        $this->assertStringContainsString("priority: 2, min: 110, fold: 'meta', metaLabel: true, sort: 'due_date'", $cols);
+        $this->assertStringContainsString("{ key: 'note', label: t('tasks.columns.note'), priority: 3, text:", $cols);
+        $this->assertStringContainsString("{ key: 'quantity', label: t('tasks.columns.quantity'), priority: 3, right: true,", $cols);
+        $this->assertStringContainsString("{ key: 'step', label: t('tasks.columns.step'), priority: 3, right: true,", $cols);
+        $this->assertStringContainsString("{ key: 'due', label: t('tasks.columns.due'), priority: 2, sort: 'due_date', text: (r) => day(r.due_date) },", $cols);
+        $this->assertMatchesRegularExpression("/key: 'started[a-z_]*'.*priority: 2, sort: 'started_at', text: \(r\) => when\(r\.started_at\) \},/", $cols);
+        $this->assertStringContainsString("priority: 5, sort: 'created_at', text: (r) => day(r.created_at) },", $cols);
+        $this->assertDoesNotMatchRegularExpression("/\bmin:|fold: '(meta|more)'|metaLabel|foldSlot/", $cols);
 
         $this->expectExceptionMessage("step's metaLabel is true or false");
         CoreTest::tasks(['columns' => [['name' => 'name', 'type' => 'string'], ['name' => 'step', 'type' => 'integer', 'metaLabel' => 'no']]]);
