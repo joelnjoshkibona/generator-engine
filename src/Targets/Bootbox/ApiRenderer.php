@@ -53,7 +53,7 @@ final class ApiRenderer
         }
         $slots["Services/{$k}ViewService.php"] = ['with' => $this->lines($with, self::I12, fn ($w) => "'{$w}',")];
         [$fields, $imports["Tests/{$k}Test.php"]] = $this->testFields();
-        $slots["Tests/{$k}Test.php"] = ['fields' => $fields];
+        $slots["Tests/{$k}Test.php"] = ['fields' => $fields, 'cases' => $this->newRecordCases()];
         if ($this->spec->sync()) {
             // the offline record carries the same required fields (P102, P123 contract 3)
             $slots["Tests/{$k}SyncTest.php"] = ['fields' => $fields];
@@ -394,6 +394,31 @@ final class ApiRenderer
         }
 
         return implode(', ', $parts);
+    }
+
+    /**
+     * Contract 20: the rules of a new record's label, one row each, for the starting test's table: what the create sends,
+     * the field it is refused on (null: it is saved), and the label of a record that is there already. The label is
+     * always a required string (ModuleSpec), so the first three rows always hold; a set of columns that is unique
+     * together says nothing about the label alone, so it adds no row.
+     */
+    private function newRecordCases(): string
+    {
+        $l = $this->spec->labelColumn();
+        $column = $this->spec->column($l);
+        $max = ColumnTypes::length($column);
+        $over = $max + 1;
+        $rows = [
+            ["no {$l}", "[['{$l}' => ''], '{$l}']"],
+            ["a {$l} of {$max} characters, the limit", "[['{$l}' => str_repeat('a', {$max})], null]"],
+            ["a {$l} of {$over} characters", "[['{$l}' => str_repeat('a', {$over})], '{$l}']"],
+        ];
+        if (! empty($column['unique'])) {
+            $taken = substr('Taken', 0, $max); // within the column's length
+            $rows[] = ["a {$l} another {$this->spec->recordLabel()} has", "[['{$l}' => '{$taken}'], '{$l}', '{$taken}']"];
+        }
+
+        return implode('', array_map(fn ($r) => self::I12.var_export($r[0], true)." => {$r[1]},\n", $rows));
     }
 
     /**

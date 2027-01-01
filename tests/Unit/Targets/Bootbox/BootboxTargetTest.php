@@ -123,15 +123,15 @@ class BootboxTargetTest extends TestCase
         $dir = sys_get_temp_dir().'/gen-contract-'.uniqid();
         mkdir($dir);
         try {
-            file_put_contents("{$dir}/kit.json", '{"generator_contract": 19}');
-            $this->assertSame(19, BootboxGenerator::contract("{$dir}/kit.json"));
-            foreach (['{"generator_contract": 17}', '{"generator_contract": 20}', '{}'] as $kit) {
+            file_put_contents("{$dir}/kit.json", '{"generator_contract": 20}');
+            $this->assertSame(20, BootboxGenerator::contract("{$dir}/kit.json"));
+            foreach (['{"generator_contract": 17}', '{"generator_contract": 21}', '{}'] as $kit) {
                 file_put_contents("{$dir}/kit.json", $kit);
                 try {
                     BootboxGenerator::contract("{$dir}/kit.json");
                     $this->fail("accepted {$kit}");
                 } catch (RuntimeException $e) {
-                    $this->assertStringContainsString('this generator writes for 19', $e->getMessage());
+                    $this->assertStringContainsString('this generator writes for 20', $e->getMessage());
                 }
             }
         } finally {
@@ -315,6 +315,24 @@ class BootboxTargetTest extends TestCase
         CoreTest::tasks(['actions' => $actions]);
     }
 
+    public function test_the_starting_test_gets_the_labels_rules_as_rows(): void // contract 20
+    {
+        $cases = fn (array $over) => (new ApiRenderer(CoreTest::tasks($over), new ArrayModuleResolver))->render()['slots']['Tests/TasksTest.php']['cases'];
+        $label = fn (array $more) => ['workflow' => null, 'columns' => [['name' => 'name', 'type' => 'string'] + $more, ['name' => 'code', 'type' => 'string']]];
+
+        $this->assertSame(<<<'PHP'
+                        'no name' => [['name' => ''], 'name'],
+                        'a name of 200 characters, the limit' => [['name' => str_repeat('a', 200)], null],
+                        'a name of 201 characters' => [['name' => str_repeat('a', 201)], 'name'],
+                        'a name another Task has' => [['name' => 'Taken'], 'name', 'Taken'],
+
+            PHP, $cases([]));
+        // unique only together with another column: the same name alone is allowed, so no row says it is refused
+        $this->assertStringNotContainsString('another Task has', $cases($label(['length' => 160]) + ['unique' => [['name', 'code']]]));
+        // a short label: the taken one fits it, or the test's first create would be refused for its length
+        $this->assertStringContainsString("[['name' => 'Tak'], 'name', 'Tak']", $cases($label(['length' => 3, 'unique' => true])));
+    }
+
     public function test_a_document_with_lines_and_a_number(): void
     {
         $spec = CoreTest::tasks([
@@ -370,7 +388,7 @@ class BootboxTargetTest extends TestCase
         $root = sys_get_temp_dir().'/gen-sync-'.uniqid();
         $dir = "{$root}/api/app/Modules/Custom/Work/Tasks";
         mkdir($dir, 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 19}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 20}');
         $spec = "{$root}/tasks.json";
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('the skeleton exists'), fn () => null);
         try {
@@ -420,7 +438,7 @@ class BootboxTargetTest extends TestCase
         mkdir($app, 0755, true);
         mkdir("{$outer}/web/scripts", 0755, true); // not the product's: never used
         mkdir("{$outer}/phone", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 19}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 20}');
         $said = [];
         $generator = new BootboxGenerator($app, new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null,
             function (string $line) use (&$said) {
@@ -441,7 +459,7 @@ class BootboxTargetTest extends TestCase
         $root = sys_get_temp_dir().'/gen-phone-'.uniqid();
         mkdir("{$root}/api", 0755, true);
         mkdir("{$root}/phone/ui", 0755, true);
-        file_put_contents("{$root}/kit.json", '{"generator_contract": 19}');
+        file_put_contents("{$root}/kit.json", '{"generator_contract": 20}');
         $ran = [];
         $generator = new BootboxGenerator("{$root}/api", new \Blutrixx\GeneratorEngine\Tests\Unit\Core\ArrayModuleResolver, fn () => $this->fail('no artisan'), fn () => null, null,
             function (array $args, string $cwd) use (&$ran) {
