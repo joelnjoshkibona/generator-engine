@@ -53,12 +53,14 @@ final class ApiRenderer
         }
         $slots["Services/{$k}ViewService.php"] = ['with' => $this->lines($with, self::I12, fn ($w) => "'{$w}',")];
         [$fields, $imports["Tests/{$k}Test.php"]] = $this->testFields();
-        $slots["Tests/{$k}Test.php"] = ['fields' => $fields, 'cases' => $this->newRecordCases()];
+        [$related, $relatedImports] = $this->relatedTest();
+        $slots["Tests/{$k}Test.php"] = ['fields' => $fields, 'cases' => $this->newRecordCases(), 'related' => $related];
         if ($this->spec->sync()) {
             // the offline record carries the same required fields (P102, P123 contract 3)
             $slots["Tests/{$k}SyncTest.php"] = ['fields' => $fields];
             $imports["Tests/{$k}SyncTest.php"] = $imports["Tests/{$k}Test.php"];
         }
+        $imports["Tests/{$k}Test.php"] = [...$imports["Tests/{$k}Test.php"], ...$relatedImports];
 
         return ['slots' => $slots, 'imports' => $imports, 'files' => $this->ownFiles() + $this->actionsContractTest() + $this->lineFiles(), 'once' => $this->actionServices()];
     }
@@ -397,10 +399,11 @@ final class ApiRenderer
     }
 
     /**
-     * Contract 20: the rules of a new record's label, one row each, for the starting test's table: what the create sends,
-     * the field it is refused on (null: it is saved), and the label of a record that is there already. The label is
-     * always a required string (ModuleSpec), so the first three rows always hold; a set of columns that is unique
-     * together says nothing about the label alone, so it adds no row.
+     * Contract 20: the rules of a new record, one row each, for the starting test's table: what the create sends, the
+     * field it is refused on (null: it is saved), and the label of a record that is there already. The label comes
+     * first: it is always a required string (ModuleSpec), so its first three rows always hold; a set of columns that is
+     * unique together says nothing about the label alone, so it adds no row. Contract 21: then every other field, in the
+     * order of the create rules: left empty when it is required, and both sides of a text's limit.
      */
     private function newRecordCases(): string
     {
@@ -416,6 +419,25 @@ final class ApiRenderer
         if (! empty($column['unique'])) {
             $taken = substr('Taken', 0, $max); // within the column's length
             $rows[] = ["a {$l} another {$this->spec->recordLabel()} has", "[['{$l}' => '{$taken}'], '{$l}', '{$taken}']"];
+        }
+        foreach (ValidationRules::for($this->spec, 'create', $this->modules) as ['field' => $f, 'rules' => $rules]) {
+            $kind = ColumnTypes::kind($this->spec->column($f));
+            if ($f === $l || in_array($kind, ['workflow', 'media'], true)) {
+                continue;
+            }
+            if (in_array('required', $rules, true)) {
+                $rows[] = ["no {$f}", "[['{$f}' => null], '{$f}']"];
+            }
+            foreach ($rules as $rule) {
+                if (is_string($rule) && preg_match('/^max:(\d+)$/', $rule, $m) && in_array($kind, ['string', 'text'], true)) {
+                    $over = (int) $m[1] + 1;
+                    $rows[] = ["a {$f} of {$m[1]} characters, the limit", "[['{$f}' => str_repeat('a', {$m[1]})], null]"];
+                    $rows[] = ["a {$f} of {$over} characters", "[['{$f}' => str_repeat('a', {$over})], '{$f}']"];
+                }
+            }
+        }
+        if ($this->spec->scope() === 'location') {
+            $rows[] = ['no location_id', "[['location_id' => null], 'location_id']"];
         }
 
         return implode('', array_map(fn ($r) => self::I12.var_export($r[0], true)." => {$r[1]},\n", $rows));
@@ -447,12 +469,7 @@ final class ApiRenderer
                 } else {
                     $class = $this->modules->modelClass($module);
                     $imports[] = $class;
-                    $attrs = match ($this->modules->scope($module)) {
-                        'location' => "['organization_id' => \$org->id, 'location_id' => \$org->id]",
-                        'organization' => "['organization_id' => \$org->id]",
-                        default => '',
-                    };
-                    $value = class_basename($class)."::factory()->create({$attrs})->id";
+                    $value = $this->recordIn($module, '$org');
                 }
                 $out .= self::I12."'{$c['name']}' => {$value},\n";
 
@@ -483,16 +500,83 @@ final class ApiRenderer
             // P115: a document is made with its lines: one, of an item made in the test's organisation
             $class = $this->modules->modelClass($l['item_module']);
             $imports[] = $class;
-            $attrs = match ($this->modules->scope($l['item_module'])) {
-                'location' => "['organization_id' => \$org->id, 'location_id' => \$org->id]",
-                'organization' => "['organization_id' => \$org->id]",
-                default => '',
-            };
             $price = $this->spec->priced() ? ", 'price' => '10.50'" : '';
-            $out .= self::I12."'lines' => [['id' => 'l1', 'item_id' => ".class_basename($class)."::factory()->create({$attrs})->id, 'qty' => 2{$price}]],\n";
+            $out .= self::I12."'lines' => [['id' => 'l1', 'item_id' => {$this->recordIn($l['item_module'], '$org')}, 'qty' => 2{$price}]],\n";
         }
 
         return [$out, $imports];
+    }
+
+    /** A record of $module made in the organisation $org (a PHP variable), by its id. */
+    private function recordIn(string $module, string $org): string
+    {
+        $attrs = match ($this->modules->scope($module)) {
+            'location' => "['organization_id' => {$org}->id, 'location_id' => {$org}->id]",
+            'organization' => "['organization_id' => {$org}->id]",
+            default => '',
+        };
+
+        return class_basename($this->modules->modelClass($module))."::factory()->create({$attrs})->id";
+    }
+
+    /**
+     * Contract 21: the test that a new record can't point at another organisation's record, with one line for every field
+     * that could (optional ones too), or '' when the form has none. Shared reference data belongs to nobody, and the
+     * workflow's status, files and lines are the platform's own to check.
+     *
+     * @return array{0: string, 1: list<string>}
+     */
+    private function relatedTest(): array
+    {
+        $k = $this->spec->key();
+        $theirs = '';
+        $imports = [];
+        foreach ($this->spec->columns() as $c) {
+            if (ColumnTypes::kind($c) !== 'foreign' || $this->spec->fill($c) !== null) {
+                continue;
+            }
+            $module = $c['relatedModule'];
+            if ($module === 'Users') {
+                $value = "\$this->makeUserIn(\$other, 'viewer')->id";
+            } elseif (! $this->modules->isOrganisationScoped($module)) {
+                continue;
+            } elseif ($module === 'Locations') {
+                $value = '$other->id'; // an organisation is its own first location
+            } else {
+                $value = $this->recordIn($module, '$other');
+                $imports[] = $this->modules->modelClass($module);
+            }
+            $theirs .= self::I12."'{$c['name']}' => {$value},\n";
+        }
+        $location = $this->spec->scope() === 'location';
+        if ($location) {
+            $theirs .= self::I12."'location_id' => \$other->id,\n";
+        }
+        if ($theirs === '') {
+            return ['', []];
+        }
+        $label = "'{$this->spec->labelColumn()}' => 'A {$this->spec->recordLabel()}'".($location ? ", 'location_id' => \$org->id" : '');
+
+        return [<<<PHP
+
+                /** A record of another organization is not one of ours to point at: it is refused, and nothing is saved. */
+                public function test_a_related_record_of_another_organization_is_refused(): void
+                {
+                    \$org = \$this->makeOrganization('Kilima Retail');
+                    \$other = \$this->makeOrganization('Pwani Agro');
+                    \$as = \$this->as(\$this->makeUserIn(\$org, 'owner'), \$org);
+                    \$fields = \$this->fields(\$org);
+                    \$theirs = [
+            {$theirs}        ];
+                    \$before = {$k}Model::query()->withoutGlobalScopes()->count();
+
+                    foreach (\$theirs as \$field => \$id) {
+                        \$this->postJson('/api/{$this->spec->route()}/create', [\$field => \$id] + [{$label}] + \$fields, \$as)->assertStatus(422)->assertJsonValidationErrors(\$field);
+                    }
+                    \$this->assertSame(\$before, {$k}Model::query()->withoutGlobalScopes()->count());
+                }
+
+            PHP, $imports];
     }
 
     private function ns(): string

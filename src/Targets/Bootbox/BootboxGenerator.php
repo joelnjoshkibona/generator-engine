@@ -22,7 +22,7 @@ final class BootboxGenerator
      * 7 (1.50.0): media columns (P131: the platform's HasMediaColumns, the web's MediaValue, the phone's MediaField) and
      * unique sets (the platform's UniqueTogether), which a Bootbox before them does not have.
      */
-    public const SUPPORTED_CONTRACTS = [20]; // 20: the starting test's table of a new record's rules (its `cases` slot); 19: a list column has no width or fold of its own (min, fold meta/more, metaLabel, foldSlot are gone); 18: makeUserIn, asUserIn and the UserInThisOrganization rule; 17: module.json's "fields", approval on create, edit and delete, the phone record page's top; 12: the list's "+N more" fold (yes/no and "meta": false columns), labelled action dates; 13: labelled numbers and dates on the meta line (metaLabel), datetimes with their time (when); 14: the phone record page's Card and Row imports are the generator's (its imports slot), so one left unused never fails the typecheck
+    public const SUPPORTED_CONTRACTS = [21]; // 21: that table has every field's rules, and the starting test's `related` slot; 20: the starting test's table of a new record's rules (its `cases` slot); 19: a list column has no width or fold of its own (min, fold meta/more, metaLabel, foldSlot are gone); 18: makeUserIn, asUserIn and the UserInThisOrganization rule; 17: module.json's "fields", approval on create, edit and delete, the phone record page's top; 12: the list's "+N more" fold (yes/no and "meta": false columns), labelled action dates; 13: labelled numbers and dates on the meta line (metaLabel), datetimes with their time (when); 14: the phone record page's Card and Row imports are the generator's (its imports slot), so one left unused never fails the typecheck
 
     /**
      * @param  string  $appRoot  the API app (Laravel base_path)
@@ -114,9 +114,9 @@ final class BootboxGenerator
             }
             $text = (string) file_get_contents($path);
             foreach ($slots as $slot => $body) {
-                if ($slot === 'cases' && ! in_array('cases', Slots::names($text), true)) {
-                    // a module made before contract 20: its test has no table, and catch-up adds none; the test still holds
-                    $this->say("{$this->relative($dir, $path)}: no table of a new record's rules (made before contract 20), left as it is");
+                if (in_array($slot, ['cases', 'related'], true) && ! in_array($slot, Slots::names($text), true)) {
+                    // a module made before contract 20 or 21: its test lacks the slot, and catch-up adds none; the test still holds
+                    $this->say("{$this->relative($dir, $path)}: no slot '{$slot}' (made before contract ".($slot === 'cases' ? 20 : 21).'), that part of the test is not written');
 
                     continue;
                 }
