@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.33.0 — 2027-01-01
+
+Follows Bootbox to generator contract **21**, with what contract 20 brought. Writes for contract 21 only: a product needs
+Bootbox v1.16.0 or later (kit.json `generator_contract: 21`). Checked against Bootbox v1.16.0: the generated example
+modules equal the hand-written ones, and the capability fixture is green (both without the browser tests).
+
+### Added
+
+- A new module's starting test has a row for each rule of a new record (its `cases` slot): the label left empty, at its
+  limit, over it, and already taken when it is unique; then every required field left empty, and every text field at its
+  limit and over it.
+- The starting test also proves that a new record can't point at another organization's record (its `related` slot): a
+  user, a location or another module's record, optional fields too.
+
+A module made before this has no such slots, and its test is left without them: the generator says so and goes on.
+
 ## v3.32.0 — 2026-12-29
 
 Follows Bootbox to generator contract **19** (lists in three views). Writes for contract 19 only: a product needs Bootbox
